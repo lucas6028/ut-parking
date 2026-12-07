@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>臨時停車申請 · 捲動式概念驗證</title>
+<style>
+  :root {
+    --ink: #17231f; --muted: #5b6b65; --line: #cfd8d4; --brand: #0f5c4d; --brand-2: #0b4539;
+    --accent: #e8553d; --paper: rgba(255, 255, 255, .95); --bad: #b3261e; --ok: #1b7a4a;
+    --grass: #cfe2bd; --card-w: 440px; --bar-h: 52px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; color: var(--ink); background: var(--grass);
+    font: 16px/1.6 "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+  #stage { position: fixed; inset: 0; z-index: 0; background: var(--grass); }
+  #scene { width: 100%; height: 100%; display: block; }
+  #scene text { font-family: inherit; font-weight: 700; user-select: none; }
+
+  .topbar {
+    position: fixed; inset: 0 0 auto 0; height: var(--bar-h); z-index: 5; display: flex; align-items: center; gap: 12px;
+    padding: 0 20px; background: rgba(255, 255, 255, .94); border-bottom: 1px solid rgba(0, 0, 0, .08);
+  }
+  .topbar b { font-size: 15px; letter-spacing: .02em; white-space: nowrap; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #fff1d6; color: #7a4b00; white-space: nowrap; }
+  .topbar .where { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress { position: absolute; left: 0; bottom: -1px; height: 3px; width: 100%; background: var(--brand); transform-origin: 0 50%; transform: scaleX(0); }
+
+  main { position: relative; z-index: 1; padding: 0 0 50vh; }
+  .step { margin-top: 60vh; padding: 0 7vw 0 16px; display: flex; justify-content: flex-end; }
+  .step.hero { margin-top: 0; min-height: 100vh; align-items: center; padding-top: var(--bar-h); }
+  .card {
+    width: min(var(--card-w), 100%); background: var(--paper); border-radius: 20px; padding: 28px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 18px 50px rgba(20, 45, 35, .22); opacity: 0; transform: translateY(22px);
+    transition: opacity .5s ease, transform .5s ease;
+  }
+  .card.in { opacity: 1; transform: none; }
+  .eyebrow { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--brand); }
+  h1, h2 { margin: 0 0 8px; line-height: 1.25; text-wrap: balance; }
+  h1 { font-size: clamp(28px, 4vw, 38px); }
+  h2 { font-size: 23px; }
+  .card p { margin: 0 0 14px; color: var(--muted); }
+  .cue { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-weight: 700; color: var(--brand); }
+  .cue i { display: inline-block; width: 22px; height: 34px; border: 2px solid currentColor; border-radius: 12px; position: relative; }
+  .cue i::after { content: ""; position: absolute; left: 50%; top: 6px; width: 4px; height: 7px; margin-left: -2px; border-radius: 2px; background: currentColor; animation: wheel 1.6s infinite; }
+  @keyframes wheel { 0% { transform: translateY(0); opacity: 1; } 70%, 100% { transform: translateY(12px); opacity: 0; } }
+
+  .field { display: block; margin: 0 0 12px; }
+  .lab { display: block; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .hint { font-weight: 400; color: var(--muted); }
+  input[type=text], input[type=password], input[type=email], input[type=date], input[type=time], input[type=tel], input[type=search] {
+    width: 100%; height: 46px; padding: 0 12px; font: inherit; color: inherit; background: #fff;
+    border: 1.5px solid var(--line); border-radius: 10px; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(15, 92, 77, .2); }
+  input[aria-invalid=true] { border-color: var(--bad); }
+  input:disabled { background: #f1f4f3; color: var(--muted); }
+  .err { display: block; min-height: 0; font-size: 13px; color: var(--bad); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; }
+  .seg span { display: block; text-align: center; padding: 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; cursor: pointer; font-weight: 700; }
+  .seg input:checked + span { border-color: var(--brand); background: #e4f1ec; color: var(--brand-2); }
+  .seg input:focus-visible + span { box-shadow: 0 0 0 3px rgba(15, 92, 77, .25); }
+  .seg input:disabled + span { cursor: default; opacity: .7; }
+
+  button { font: inherit; cursor: pointer; }
+  .btn { width: 100%; height: 48px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 700; font-size: 16px; }
+  .btn:hover { background: var(--brand-2); }
+  .btn:disabled { background: #a9b8b3; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--brand); border: 1.5px solid var(--brand); }
+  .btn.small { width: auto; height: 38px; padding: 0 14px; font-size: 14px; }
+  button:focus-visible { outline: 3px solid rgba(15, 92, 77, .45); outline-offset: 2px; }
+  .note { font-size: 13px; color: var(--muted); background: #f3f6f5; border-radius: 10px; padding: 8px 12px; margin: 0 0 14px; }
+  .note.warn { background: #fff5e0; color: #6b4300; }
+  .okline { margin: 12px 0 0; font-weight: 700; color: var(--ok); }
+
+  .opts { display: grid; gap: 10px; }
+  .opt { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; text-align: left; padding: 14px; border-radius: 14px; background: #fff; border: 1.5px solid var(--line); color: inherit; }
+  .opt:hover { border-color: var(--brand); }
+  .opt[aria-pressed=true] { border-color: var(--brand); background: #e4f1ec; }
+  .opt kbd { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--brand); color: #fff; font: 700 18px/1 inherit; }
+  .opt strong { display: block; font-size: 17px; }
+  .opt small { color: var(--muted); font-size: 13px; }
+
+  .guest { border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 12px 2px; margin-bottom: 10px; background: rgba(255, 255, 255, .7); }
+  .guest header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-weight: 700; font-size: 14px; color: var(--brand-2); }
+  .linkbtn { border: 0; background: none; color: var(--bad); font-size: 13px; padding: 4px; }
+  .plate { font-family: ui-monospace, Consolas, monospace; font-weight: 700; letter-spacing: .08em; }
+  input.plate { font-size: 19px; text-transform: uppercase; }
+
+  dl.sum { display: grid; grid-template-columns: 92px 1fr; gap: 4px 10px; margin: 0 0 12px; font-size: 15px; }
+  dl.sum dt { color: var(--muted); }
+  dl.sum dd { margin: 0; overflow-wrap: anywhere; }
+  .cars { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+  .cars li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 12px; border-radius: 10px; background: #f3f6f5; font-size: 14px; }
+  .cars .plate { font-size: 18px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; }
+  .agree { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; font-size: 14px; }
+  .agree input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand); flex: none; }
+  ol.rules { margin: 0 0 12px; padding-left: 20px; font-size: 14px; color: var(--muted); }
+  .chain { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+  .chain li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+  .chain li::before { content: ""; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); background: #fff; }
+  .chain li.done::before { background: var(--ok); border-color: var(--ok); box-shadow: inset 0 0 0 3px #fff; }
+  .chain li.now::before { border-color: #c98300; background: #ffd27a; }
+  .chain li em { margin-left: auto; font-style: normal; font-size: 13px; color: var(--muted); }
+  .rec { border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 10px; background: #fff; }
+  .rec h3 { margin: 0 0 4px; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rec .meta { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+  .bigid { font-size: 24px; margin: 0 0 10px; color: var(--ink) !important; }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .pill {
+    position: fixed; left: 50%; bottom: 18px; z-index: 6; transform: translateX(-50%); padding: 8px 16px; border-radius: 99px; max-width: calc(100vw - 24px);
+    background: rgba(23, 35, 31, .86); color: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: opacity .3s; pointer-events: none;
+  }
+  .pill[hidden] { display: block; opacity: 0; }
+  .disclaimer { position: fixed; left: 12px; bottom: 10px; z-index: 4; font-size: 11px; color: rgba(23, 35, 31, .55); }
+
+  @media (max-width: 820px) {
+    .step { padding: 0 12px; justify-content: center; margin-top: 55vh; }
+    .step.hero { align-items: flex-end; padding-bottom: 12vh; }
+    .card { padding: 20px; border-radius: 18px; }
+    .topbar { padding: 0 12px; }
+    .topbar .where { display: none; }
+    .disclaimer { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card { transition: none; opacity: 1; transform: none; }
+    .cue i::after { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage" aria-hidden="true"><svg id="scene" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg></div>
+
+<header class="topbar">
+  <b>臺北市立大學 臨時停車申請</b><span class="tag">概念驗證</span>
+  <span class="where" id="where"></span>
+  <div class="progress" id="progress"></div>
+</header>
+
+<main id="flow"></main>
+
+<div class="pill" id="pill" role="status" aria-live="polite" hidden></div>
+<div class="disclaimer">場景為示意圖，非實際校園配置</div>
+
+<script>
+'use strict';
+/* ============================================================================================
+   Scroll-driven parking application — proof of concept.
+   Native scrolling only: later steps are not in the document until the current step is complete,
+   so the page simply ends at the barrier. Scroll position → distance along an SVG path → car.
+   ============================================================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobileMQ = matchMedia('(max-width: 820px)');
+
+/* ---------- world geometry (units ≈ px at scale 1; the car drives "up", toward smaller y) ---------- */
+const D_APPLY = 'M400 4000 L400 900 Q400 760 540 760 L640 760 Q700 760 700 700 L700 640';
+const D_SEARCH = 'M400 4000 L400 2560 Q400 2400 540 2400 L660 2400 Q760 2400 760 2300 L760 2120';
+const FORK_LEN = 1440;                       // both paths are identical up to here
+const STN = { hero: 150, login: 800, choose: 1300, unit: 1850, event: 2300, guests: 2700, confirm: 3040 };
+
+const NS = 'http://www.w3.org/2000/svg';
+function S(tag, attrs, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+const world = $('#world');
+const paths = { apply: S('path', { d: D_APPLY, fill: 'none' }), search: S('path', { d: D_SEARCH, fill: 'none' }) };
+const defs = S('defs', {}, $('#scene')); defs.append(paths.apply, paths.search);
+const total = { apply: paths.apply.getTotalLength(), search: paths.search.getTotalLength() };
+let barrierEl, carEl;
+
+(function buildWorld() {
+  const g = (parent = world) => S('g', {}, parent);
+  const rect = (p, x, y, w, h, fill, rx = 0, extra = {}) => S('rect', { x, y, width: w, height: h, fill, rx, ...extra }, p);
+  const ground = g(), roads = g(), deco = g(), bld = g(), trees = g(), signs = g();
+
+  // ground: city pavement below the wall, campus lawn above it
+  rect(ground, -4000, -2000, 9000, 5120, '#cfe2bd');
+  rect(ground, -4000, 3120, 9000, 2400, '#e4e0d6');
+  S('ellipse', { cx: 150, cy: 2650, rx: 190, ry: 120, fill: '#c3d9ae' }, ground);
+  S('ellipse', { cx: 760, cy: 3000, rx: 260, ry: 90, fill: '#c3d9ae' }, ground);
+  S('ellipse', { cx: 80, cy: 900, rx: 240, ry: 160, fill: '#c3d9ae' }, ground);
+
+  // roads: kerb pass, then asphalt
+  const road = (d, w = 110) => { S('path', { d, fill: 'none', stroke: '#f1eee6', 'stroke-width': w + 14, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, roads); };
+  const tar = (d, w = 110) => { S('path', { d, fill: 'none', stroke: '#565c63', 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, roads); };
+  const cross = 'M-4000 3700 L5000 3700', street = 'M400 4700 L400 3990', apron = 'M760 2130 L760 2090';
+  // parking lot slab
+  [cross, street, D_APPLY, D_SEARCH, apron].forEach((d) => road(d));
+  rect(roads, 520, 520, 460, 320, '#f1eee6', 18);
+  rect(roads, 527, 527, 446, 306, '#565c63', 13);
+  [cross, street, D_APPLY, D_SEARCH, apron].forEach((d) => tar(d));
+  S('path', { d: cross, fill: 'none', stroke: '#f6d776', 'stroke-width': 3, 'stroke-dasharray': '34 26' }, roads);
+  for (const y of [3520, 2900, 2180, 1500, 1080]) S('path', { d: `M400 ${y - 22} l16 30 h-11 v22 h-10 v-22 h-11 z`, fill: 'rgba(255,255,255,.5)' }, roads);
+  // zebra crossing in front of the gate
+  for (let i = 0; i < 6; i++) rect(roads, 352 + i * 18, 3268, 9, 46, 'rgba(255,255,255,.75)');
+  // parking slots (top row), ours is the one centred on x=700
+  for (let i = 0; i <= 5; i++) rect(roads, 593 + i * 70, 560, 4, 140, 'rgba(255,255,255,.8)');
+  rect(roads, 667, 562, 66, 136, 'rgba(246,215,118,.22)', 4);
+  S('text', { x: 930, y: 818, 'font-size': 30, fill: 'rgba(255,255,255,.75)' }, roads).textContent = 'P';
+
+  // running track
+  S('rect', { x: 560, y: 1130, width: 300, height: 400, rx: 150, fill: '#c9684d' }, deco);
+  S('rect', { x: 600, y: 1170, width: 220, height: 320, rx: 110, fill: '#9ccf8a' }, deco);
+  for (const k of [12, 24]) S('rect', { x: 560 + k, y: 1130 + k, width: 300 - 2 * k, height: 400 - 2 * k, rx: 150 - k, fill: 'none', stroke: 'rgba(255,255,255,.55)', 'stroke-width': 2 }, deco);
+
+  // campus wall + gate
+  rect(deco, -4000, 3112, 4328, 16, '#b9836a', 3); rect(deco, 472, 3112, 4600, 16, '#b9836a', 3);
+  rect(deco, 318, 3100, 22, 40, '#8f5f4a', 4); rect(deco, 462, 3100, 22, 40, '#8f5f4a', 4);
+
+  const building = (x, y, w, h, roof, label, small) => {
+    rect(bld, x + 12, y + 16, w, h, 'rgba(30,50,40,.2)', 10);
+    rect(bld, x, y, w, h, roof, 10);
+    rect(bld, x + 10, y + 10, w - 20, h - 20, 'none', 6, { stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2 });
+    if (label) { const t = S('text', { x: x + w / 2, y: y + h / 2 + 8, 'text-anchor': 'middle', 'font-size': small ? 18 : 24, fill: 'rgba(20,30,26,.7)' }, bld); t.textContent = label; }
+  };
+  building(498, 3142, 78, 74, '#f0d9a8', '警衛室', true);
+  building(110, 2030, 200, 240, '#d9c7b8', '行政大樓');
+  building(520, 1590, 260, 230, '#b7cbdc', '體育館');
+  building(100, 1170, 200, 230, '#e3d3a4', '圖書館');
+  building(850, 2010, 190, 190, '#c8d6c0', '事務組');
+  building(60, 420, 250, 200, '#d6c4d4', '');
+  // city blocks outside the wall
+  const r = rng(7);
+  const tones = ['#d5d0c8', '#c9cdd2', '#dccfc0', '#cfd4cb', '#d9d2d9'];
+  for (const [y0, y1] of [[3190, 3600], [3800, 4500]]) for (const side of [-1, 1]) {
+    let x = side < 0 ? 300 : 500;
+    for (let i = 0; i < 9; i++) {
+      const w = 130 + r() * 150, h = (y1 - y0 - 40) * (0.6 + r() * 0.4), yy = y0 + 20 + r() * (y1 - y0 - 40 - h);
+      const xx = side < 0 ? x - w : x;
+      if (!(xx < 590 && xx + w > 480 && yy < 3230)) building(xx, yy, w, h, tones[Math.floor(r() * tones.length)], '');
+      x += side * (w + 26);
+    }
+  }
+
+  // trees: keep clear of roads, buildings, lot and track
+  const keepOut = [[98, 2018, 224, 264], [508, 1578, 284, 254], [88, 1158, 224, 254], [838, 1998, 214, 214], [48, 408, 274, 224], [500, 500, 500, 360], [540, 1110, 340, 440], [480, 3120, 120, 110]];
+  const roadPts = [];
+  for (const k of ['apply', 'search']) for (let l = 0; l <= total[k]; l += 24) { const p = paths[k].getPointAtLength(l); roadPts.push([p.x, p.y]); }
+  const tree = (x, y, rad, tone) => {
+    S('circle', { cx: x + 7, cy: y + 10, r: rad, fill: 'rgba(30,60,35,.2)' }, trees);
+    S('circle', { cx: x, cy: y, r: rad, fill: tone }, trees);
+    S('circle', { cx: x - rad * .25, cy: y - rad * .28, r: rad * .55, fill: 'rgba(255,255,255,.16)' }, trees);
+  };
+  const greens = ['#6fae6b', '#5d9d63', '#83bb72', '#4f8f5c'];
+  let placed = 0;
+  for (let i = 0; i < 1400 && placed < 190; i++) {
+    const x = -1500 + r() * 3900, y = 240 + r() * 2820, rad = 20 + r() * 20;
+    if (keepOut.some(([a, b, w, h]) => x > a - rad && x < a + w + rad && y > b - rad && y < b + h + rad)) continue;
+    if (roadPts.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < (78 + rad) ** 2)) continue;
+    tree(x, y, rad, greens[Math.floor(r() * greens.length)]); placed++;
+  }
+  for (let x = -1400; x <= 2400; x += 150) if (Math.abs(x - 400) > 120) { tree(x, 3612, 18, '#6fae6b'); tree(x + 60, 3788, 18, '#5d9d63'); }
+
+  // parked cars in the lot
+  const parked = (x, y, c) => { rect(deco, x - 20, y - 38, 44, 84, 'rgba(0,0,0,.22)', 12); rect(deco, x - 22, y - 42, 44, 84, c, 12); rect(deco, x - 17, y - 24, 34, 18, 'rgba(20,30,40,.55)', 5); rect(deco, x - 16, y + 16, 32, 12, 'rgba(20,30,40,.45)', 4); };
+  parked(630, 630, '#6d8fb3'); parked(840, 630, '#f2f0ea'); parked(910, 632, '#7d7f86');
+
+  // signs
+  const sign = (x, y, txt, w = 120) => {
+    rect(signs, x - w / 2 + 3, y - 15, w, 36, 'rgba(0,0,0,.2)', 8);
+    rect(signs, x - w / 2, y - 19, w, 36, '#0f5c4d', 8);
+    S('text', { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 18, fill: '#fff' }, signs).textContent = txt;
+  };
+  sign(250, 3075, '臺北市立大學', 150);
+  sign(255, 2560, '↑ 停車場', 120);
+  sign(560, 2500, '事務組 →', 120);
+  sign(600, 3080, '臨停請登記', 124);
+
+  // barrier (pivot on the booth side); drawn closed, rotated open by draw()
+  barrierEl = g(signs);
+  rect(barrierEl, 334, 3115, 136, 10, '#fff', 5, { stroke: '#b3261e', 'stroke-width': 2 });
+  for (let i = 0; i < 4; i++) rect(barrierEl, 346 + i * 32, 3115, 14, 10, '#d93a2b');
+  S('circle', { cx: 468, cy: 3120, r: 11, fill: '#3b4046' }, signs);
+
+  // the visitor's car, drawn nose-up around the origin
+  carEl = g(world);
+  const body = g(carEl);
+  rect(body, -19, -37, 44, 84, 'rgba(0,0,0,.25)', 13);
+  rect(body, -22, -42, 44, 84, '#e8553d', 13);
+  rect(body, -18, -22, 36, 20, 'rgba(18,28,38,.75)', 6);
+  rect(body, -17, 0, 34, 20, '#f06a52', 5);
+  rect(body, -17, 22, 34, 11, 'rgba(18,28,38,.6)', 4);
+  rect(body, -20, -41, 9, 5, '#fff3c4', 2); rect(body, 11, -41, 9, 5, '#fff3c4', 2);
+  rect(body, -20, 37, 9, 4, '#8f1d12', 2); rect(body, 11, 37, 9, 4, '#8f1d12', 2);
+  rect(body, -26, -18, 5, 8, '#c9422e', 2); rect(body, 21, -18, 5, 8, '#c9422e', 2);
+})();
+
+/* ---------- application state ---------- */
+const blankGuest = () => ({ plate: '', name: '', phone: '', from: '', to: '' });
+const blankForm = () => ({ unit: '', applicant: '', email: '', campus: '', date: '', event: '', guests: [blankGuest()], agree: false });
+const state = { user: null, mode: null, form: blankForm(), submitted: null, query: '' };
+const touched = new Set();
+
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function addWorkdays(from, n) { const d = new Date(from.getFullYear(), from.getMonth(), from.getDate()); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n--; } return d; }
+// "2 working days before the event": a request filed on a weekend counts from the next working day
+const filedOn = (() => { const d = new Date(); return d.getDay() === 0 || d.getDay() === 6 ? addWorkdays(d, 1) : d; })();
+const MIN_DATE = ymd(addWorkdays(filedOn, 2));
+const normPlate = (v) => String(v).toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+const V = {
+  account: (v) => v.trim() ? '' : '請輸入帳號',
+  password: (v) => v ? '' : '請輸入密碼',
+  unit: (v) => v.trim() ? '' : '請填寫申請單位',
+  applicant: (v) => v.trim() ? '' : '請填寫申請人姓名',
+  email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : '請填寫有效的 Email',
+  campus: (v) => v ? '' : '請選擇停車校區',
+  date: (v) => !v ? '請選擇活動日期' : v < MIN_DATE ? `須於活動 2 個工作天前提出，最早可選 ${MIN_DATE.slice(5).replace('-', '/')}` : '',
+  event: (v) => v.trim() ? '' : '請填寫活動名稱',
+};
+const VG = {
+  plate: (v) => { const p = normPlate(v); return p.length >= 5 && p.length <= 7 && /\d/.test(p) ? '' : '車號格式不符（例：ABC-1234）'; },
+  name: (v) => v.trim() ? '' : '請填寫姓名',
+  phone: (v) => /^09\d{8}$/.test(v.replace(/[\s-]/g, '')) ? '' : '請填寫手機號碼（09 開頭共 10 碼）',
+  from: (v) => v ? '' : '請填寫進入時間',
+  to: (v, g) => !v ? '請填寫離開時間' : g.from && v <= g.from ? '離開時間須晚於進入時間' : '',
+};
+const guestOK = (g) => Object.keys(VG).every((k) => !VG[k](g[k], g));
+const stepOK = {
+  unit: () => ['unit', 'applicant', 'email'].every((k) => !V[k](state.form[k])),
+  event: () => ['campus', 'date', 'event'].every((k) => !V[k](state.form[k])),
+  guests: () => state.form.guests.length > 0 && state.form.guests.every(guestOK),
+};
+const allOK = () => stepOK.unit() && stepOK.event() && stepOK.guests();
+
+/* ---------- records (this browser only) ---------- */
+const STORE = 'utp-scroll-poc-v1';
+const DEMO = { id: 'UT-DEMO-001', demo: true, unit: '體育學系', applicant: '示範申請人', campus: '天母校區', date: MIN_DATE, event: '示範資料：系所評鑑訪視', guests: [{ plate: 'ABC-1234', name: '示範貴賓', from: '09:00', to: '12:00' }], stage: 2 };
+function loadRecords() { try { return JSON.parse(localStorage.getItem(STORE) || '[]'); } catch { return []; } }
+function saveRecord(rec) { const all = loadRecords(); all.unshift(rec); try { localStorage.setItem(STORE, JSON.stringify(all)); } catch { /* storage unavailable: keep in memory only */ memory.unshift(rec); } }
+const memory = [];
+const allRecords = () => { const s = loadRecords(); return [...(s.length ? s : memory), DEMO]; };
+const STAGES = ['申請人送出', '申請單位主管核章', '事務組車牌系統建檔'];
+const chainHTML = (stage) => `<ol class="chain">${STAGES.map((t, i) => `<li class="${i < stage ? 'done' : i === stage ? 'now' : ''}">${t}<em>${i < stage ? '已完成' : i === stage ? '處理中' : '等待中'}</em></li>`).join('')}</ol>`;
+
+/* ---------- sections ---------- */
+const flow = $('#flow');
+const SECTIONS = {
+  hero: { len: STN.hero, name: '起點', html: () => `
+    <p class="eyebrow">總務處事務組 · 概念驗證</p>
+    <h1>把車開進校園，<br>順路把申請填完。</h1>
+    <p>整個流程只有一頁：往下捲動前進，停下來的地方打字填寫。登入、選擇服務、填表、送出，車子會跟著你的進度開到停車格。</p>
+    <span class="cue"><i></i>往下捲動開始</span>` },
+
+  login: { len: STN.login, name: '登入', blocked: '登入後柵欄才會升起', html: () => `
+    <p class="eyebrow">01 · 校門警衛室</p>
+    <h2>先登入，柵欄才會升起</h2>
+    <p class="note warn">展示用登入：任何帳號密碼皆可通過，資料不會送出。請勿輸入真實密碼。</p>
+    <label class="field"><span class="lab">帳號</span><input id="f-account" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="單位帳號或員工編號"><span class="err"></span></label>
+    <label class="field"><span class="lab">密碼</span><input id="f-password" type="password" autocomplete="off" placeholder="輸入後按 Enter"><span class="err"></span></label>
+    <button class="btn" id="btn-login" type="button">登入</button>
+    <p class="okline" id="login-ok" hidden></p>` },
+
+  choose: { len: STN.choose, name: '選擇服務', blocked: '選一項服務就能繼續', html: () => `
+    <p class="eyebrow">02 · 校內岔路</p>
+    <h2>今天要辦什麼？</h2>
+    <p>點選，或直接按鍵盤 1／2。</p>
+    <div class="opts">
+      <button class="opt" id="btn-apply" type="button" data-mode="apply" aria-pressed="false"><kbd>1</kbd><span><strong>申請臨時停車</strong><small>為活動貴賓的車輛提出申請，往停車場</small></span></button>
+      <button class="opt" id="btn-search" type="button" data-mode="search" aria-pressed="false"><kbd>2</kbd><span><strong>查詢申請進度</strong><small>用申請編號或車號查簽核狀態，往事務組</small></span></button>
+    </div>` },
+
+  unit: { len: STN.unit, name: '申請單位', blocked: '填完這一步就能繼續前進', next: 'event', html: () => `
+    <p class="eyebrow">03 · 行政大樓</p>
+    <h2>誰提出申請？</h2>
+    ${field('unit', '申請單位', { placeholder: '例：體育學系' })}
+    ${field('applicant', '申請人', { autocomplete: 'off' })}
+    ${field('email', 'Email', { type: 'email', inputmode: 'email', placeholder: 'name@utaipei.edu.tw', autocapitalize: 'none' })}` },
+
+  event: { len: STN.event, name: '活動資訊', blocked: '填完這一步就能繼續前進', next: 'guests', html: () => `
+    <p class="eyebrow">04 · 體育館旁</p>
+    <h2>哪一場活動？</h2>
+    <div class="field" role="radiogroup" aria-labelledby="lab-campus"><span class="lab" id="lab-campus">停車校區</span>
+      <div class="seg">
+        <label><input type="radio" name="campus" id="campus-boai" value="博愛校區" ${state.form.campus === '博愛校區' ? 'checked' : ''}><span>博愛校區</span></label>
+        <label><input type="radio" name="campus" id="campus-tianmu" value="天母校區" ${state.form.campus === '天母校區' ? 'checked' : ''}><span>天母校區</span></label>
+      </div><span class="err" id="err-campus"></span></div>
+    ${field('date', `活動日期 <span class="hint">（須 2 個工作天前提出）</span>`, { type: 'date', min: MIN_DATE })}
+    ${field('event', '活動名稱', {})}` },
+
+  guests: { len: STN.guests, name: '貴賓名單', blocked: '每輛車的資料都填完就能繼續', next: 'confirm', html: () => `
+    <p class="eyebrow">05 · 操場邊</p>
+    <h2>哪些車要進來？</h2>
+    <p class="note">本校採車牌辨識系統，請務必確認車號正確。</p>
+    <div id="guest-list"></div>
+    <button class="btn ghost small" id="btn-add" type="button">＋ 再加一輛</button>` },
+
+  confirm: { len: STN.confirm, name: '確認送出', blocked: '確認無誤後送出申請', html: () => `
+    <p class="eyebrow">06 · 停車場入口</p>
+    <h2>確認後送出</h2>
+    <div id="summary"></div>
+    <ol class="rules"><li>車輛請依規定路線及限速行駛，並停放於停車格內；違規者日後不再受理申請。</li><li>本校僅提供停車空間，不負車輛保管責任。</li></ol>
+    <label class="agree"><input type="checkbox" id="f-agree" ${state.form.agree ? 'checked' : ''}><span>我已確認車號正確，並同意上述注意事項。</span></label>
+    <button class="btn" id="btn-submit" type="button" disabled>送出申請</button>` },
+
+  done: { len: () => total.apply, name: '已送出', html: () => `
+    <p class="eyebrow">07 · 停車場</p>
+    <h2>申請已送出</h2>
+    <p class="bigid plate" id="done-id">${esc(state.submitted.id)}</p>
+    ${chainHTML(state.submitted.stage)}
+    <p class="note">事務組完成車牌建檔後，辨識系統才會放行。本頁為概念驗證，紀錄只存在這個瀏覽器，不會真的送到學校。</p>
+    <div class="acts"><button class="btn small" id="btn-track" type="button">查詢這筆進度</button><button class="btn ghost small" id="btn-again" type="button">再申請一筆</button></div>` },
+
+  search: { len: () => total.search, name: '查詢進度', html: () => `
+    <p class="eyebrow">03 · 事務組</p>
+    <h2>查詢申請進度</h2>
+    <label class="field"><span class="lab">申請編號或車號</span><input id="f-q" type="search" autocomplete="off" spellcheck="false" placeholder="例：UT-DEMO-001 或 ABC-1234" value="${esc(state.query)}"></label>
+    <div id="results" aria-live="polite"></div>` },
+};
+
+function field(key, label, a) {
+  const attrs = Object.entries({ type: 'text', ...a }).map(([k, v]) => `${k}="${esc(v)}"`).join(' ');
+  return `<label class="field"><span class="lab">${label}</span><input id="f-${key}" data-key="${key}" ${attrs} value="${esc(state.form[key])}"><span class="err"></span></label>`;
+}
+const secEl = (id) => document.getElementById('s-' + id);
+const cardIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.15 }) : null;
+
+function ensure(id) {
+  if (secEl(id)) return secEl(id);
+  const sec = document.createElement('section');
+  sec.className = 'step' + (id === 'hero' ? ' hero' : ''); sec.id = 's-' + id; sec.dataset.id = id;
+  sec.setAttribute('aria-label', SECTIONS[id].name);
+  sec.innerHTML = `<div class="card">${SECTIONS[id].html()}</div>`;
+  flow.appendChild(sec);
+  const card = sec.firstElementChild;
+  if (cardIO && !reduceMotion) cardIO.observe(card); else card.classList.add('in');
+  if (id === 'guests') renderGuests();
+  if (id === 'confirm') renderSummary();
+  if (id === 'search') renderResults();
+  layout();
+  return sec;
+}
+function truncateAfter(id) { const s = secEl(id); while (s && s.nextElementSibling) s.nextElementSibling.remove(); layout(); }
+function goTo(id, focus = true) {
+  const sec = secEl(id); if (!sec) return;
+  const card = sec.firstElementChild;
+  layout();
+  const k = knots.find((x) => x.id === id);
+  pendingY = Math.min((k.y0 + k.y1) / 2, document.documentElement.scrollHeight - innerHeight);
+  scrollTo({ top: pendingY, behavior: reduceMotion ? 'auto' : 'smooth' });
+  if (focus) card.querySelector('input:not([type=radio]):not([type=checkbox]):not(:disabled), input[type=radio]:checked, input[type=radio]')?.focus({ preventScroll: true });
+}
+
+/* ---------- renderers for the dynamic bits ---------- */
+function renderGuests() {
+  const box = $('#guest-list'); if (!box) return;
+  const many = state.form.guests.length > 1, dis = state.submitted ? 'disabled' : '';
+  const gi = (i, k, label, a) => { const attrs = Object.entries({ type: 'text', ...a }).map(([x, v]) => `${x}="${esc(v)}"`).join(' '); return `<label class="field"><span class="lab">${label}</span><input id="g-${i}-${k}" data-g="${i}.${k}" ${attrs} ${dis} value="${esc(state.form.guests[i][k])}"><span class="err"></span></label>`; };
+  box.innerHTML = state.form.guests.map((g, i) => `
+    <div class="guest"><header><span>第 ${i + 1} 輛</span>${many && !state.submitted ? `<button class="linkbtn" type="button" data-remove="${i}">移除</button>` : ''}</header>
+      ${gi(i, 'plate', '車號', { class: 'plate', placeholder: 'ABC-1234', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: 9 })}
+      <div class="row2">${gi(i, 'name', '姓名', { autocomplete: 'off' })}${gi(i, 'phone', '手機', { type: 'tel', inputmode: 'numeric', placeholder: '0912345678', autocomplete: 'off' })}</div>
+      <div class="row2">${gi(i, 'from', '進入時間', { type: 'time' })}${gi(i, 'to', '離開時間', { type: 'time' })}</div>
+    </div>`).join('');
+  box.querySelectorAll('input').forEach((el) => touched.has(el.id) && showErr(el));
+  layout();
+}
+function renderSummary() {
+  const box = $('#summary'); if (!box) return;
+  const f = state.form;
+  box.innerHTML = `<dl class="sum">
+      <dt>申請單位</dt><dd>${esc(f.unit)}</dd><dt>申請人</dt><dd>${esc(f.applicant)}（${esc(f.email)}）</dd>
+      <dt>停車校區</dt><dd>${esc(f.campus)}</dd><dt>活動</dt><dd>${esc(f.date)}　${esc(f.event)}</dd></dl>
+    <ul class="cars">${f.guests.map((g) => `<li><span class="plate">${esc(g.plate)}</span><span>${esc(g.name)}</span><span>${esc(g.from)}–${esc(g.to)}</span></li>`).join('')}</ul>
+    ${allOK() ? '' : '<p class="note warn">前面還有欄位沒填完或格式不符，請往上捲動修正。</p>'}`;
+  const btn = $('#btn-submit'); if (btn) btn.disabled = !(allOK() && f.agree) || !!state.submitted;
+  layout();
+}
+function renderResults() {
+  const box = $('#results'); if (!box) return;
+  const q = state.query.trim(), qp = normPlate(q);
+  if (!q) { box.innerHTML = `<p class="note">輸入後即時顯示結果。可以先用示範編號 <span class="plate">UT-DEMO-001</span> 試試。</p>`; layout(); return; }
+  const hit = allRecords().filter((r) => r.id.toUpperCase().includes(q.toUpperCase()) || (qp.length >= 3 && r.guests.some((g) => normPlate(g.plate).includes(qp))));
+  box.innerHTML = hit.length ? hit.map((r) => `<article class="rec"><h3><span class="plate">${esc(r.id)}</span>${r.demo ? '<span class="tag">示範資料</span>' : ''}</h3>
+      <p class="meta">${esc(r.date)}　${esc(r.event)}　${esc(r.campus)}<br>車號：${r.guests.map((g) => `<span class="plate">${esc(g.plate)}</span>`).join('、')}</p>${chainHTML(r.stage)}</article>`).join('')
+    : `<p class="note warn">找不到符合「${esc(q)}」的申請。紀錄只存在送出時使用的那個瀏覽器。</p>`;
+  layout();
+}
+function showErr(el) {
+  let msg = '';
+  if (el.dataset.key) msg = V[el.dataset.key](state.form[el.dataset.key]);
+  else if (el.dataset.g) { const [i, k] = el.dataset.g.split('.'); const g = state.form.guests[i]; if (g) msg = VG[k](g[k], g); }
+  else if (el.id === 'f-account' || el.id === 'f-password') msg = V[el.id.slice(2)](el.value);
+  const err = el.closest('.field')?.querySelector('.err'); if (err) err.textContent = msg;
+  el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  return msg;
+}
+const touchAll = (sec) => sec.querySelectorAll('input[data-key], input[data-g], #f-account, #f-password').forEach((el) => { touched.add(el.id); showErr(el); });
+
+/* ---------- actions ---------- */
+function login() {
+  const a = $('#f-account'), p = $('#f-password');
+  touchAll(secEl('login'));
+  if (V.account(a.value)) return a.focus();
+  if (V.password(p.value)) return p.focus();
+  state.user = a.value.trim(); p.value = '';
+  a.disabled = p.disabled = true; $('#btn-login').disabled = true; $('#btn-login').textContent = '已登入';
+  const ok = $('#login-ok'); ok.hidden = false; ok.textContent = `歡迎，${state.user}。柵欄已升起，繼續往下捲動進入校園。`;
+  ensure('choose'); kick();
+}
+function setMode(mode, opts = {}) {
+  if (state.mode !== mode) {
+    state.mode = mode;
+    truncateAfter('choose');
+    if (cur > FORK_LEN) cur = FORK_LEN;      // the two routes only share the stretch before the fork
+  }
+  document.querySelectorAll('.opt').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+  const first = mode === 'apply' ? 'unit' : 'search';
+  if (mode === 'apply' && state.submitted && !secEl('unit')) { state.form = blankForm(); state.submitted = null; touched.clear(); }   // coming back after a finished application starts a new one
+  ensure(first);
+  if (mode === 'apply') unlockFrom('unit');
+  if (opts.go !== false) goTo(first);
+  kick();
+}
+function unlockFrom(id) { while (SECTIONS[id]?.next && stepOK[id]()) { id = SECTIONS[id].next; ensure(id); } }
+function submit() {
+  if (!(allOK() && state.form.agree) || state.submitted) return;
+  const f = state.form, now = new Date();
+  const seq = loadRecords().length + memory.length + 1;
+  state.submitted = { id: `UT-${ymd(now).replace(/-/g, '')}-${String(seq).padStart(3, '0')}`, createdAt: now.toISOString(), unit: f.unit.trim(), applicant: f.applicant.trim(), email: f.email.trim(), campus: f.campus, date: f.date, event: f.event.trim(),
+    guests: f.guests.map((g) => ({ plate: g.plate, name: g.name.trim(), phone: g.phone, from: g.from, to: g.to })), stage: 1 };
+  saveRecord(state.submitted);
+  for (const id of ['unit', 'event', 'guests', 'confirm']) secEl(id)?.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
+  renderGuests();
+  $('#btn-submit').textContent = '已送出';
+  ensure('done'); goTo('done', false);
+}
+function again() {
+  state.form = blankForm(); state.submitted = null; touched.clear();
+  truncateAfter('choose'); ensure('unit'); goTo('unit');
+}
+
+/* ---------- events (delegated) ---------- */
+flow.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.dataset.key) state.form[el.dataset.key] = el.value;
+  else if (el.name === 'campus') { state.form.campus = el.value; $('#err-campus').textContent = ''; }
+  else if (el.dataset.g) {
+    const [i, k] = el.dataset.g.split('.');
+    if (k === 'plate' && !e.isComposing) { const s = el.selectionStart; el.value = el.value.toUpperCase(); try { el.setSelectionRange(s, s); } catch { /* not all types support it */ } }
+    state.form.guests[i][k] = el.value;
+    if (k === 'from') { const to = document.getElementById(`g-${i}-to`); if (to && touched.has(to.id)) showErr(to); }
+  }
+  else if (el.id === 'f-agree') state.form.agree = el.checked;
+  else if (el.id === 'f-q') { state.query = el.value; renderResults(); return; }
+  else return;
+  if (touched.has(el.id)) showErr(el);
+  const id = el.closest('.step').dataset.id;
+  if (stepOK[id]) unlockFrom(id);
+  renderSummary(); updateHud();
+});
+flow.addEventListener('focusout', (e) => { const el = e.target; if (el.matches?.('input[data-key], input[data-g]') && el.value !== '') { touched.add(el.id); showErr(el); } });
+flow.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'btn-login') login();
+  else if (b.dataset.mode) setMode(b.dataset.mode);
+  else if (b.id === 'btn-add') { state.form.guests.push(blankGuest()); renderGuests(); renderSummary(); updateHud(); document.getElementById(`g-${state.form.guests.length - 1}-plate`)?.focus(); }
+  else if (b.dataset.remove) { state.form.guests.splice(+b.dataset.remove, 1); touched.forEach((t) => t.startsWith('g-') && touched.delete(t)); renderGuests(); unlockFrom('guests'); renderSummary(); updateHud(); }
+  else if (b.id === 'btn-submit') submit();
+  else if (b.id === 'btn-again') again();
+  else if (b.id === 'btn-track') { state.query = state.submitted.id; setMode('search'); }
+});
+// Enter moves on: next field, then next step. Typing is never interpreted as a shortcut.
+flow.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+  const el = e.target; if (el.tagName !== 'INPUT' || el.type === 'checkbox') return;
+  e.preventDefault();
+  const sec = el.closest('.step'), id = sec.dataset.id;
+  const inputs = [...sec.querySelectorAll('input:not(:disabled)')].filter((x) => x.type !== 'radio' || x.checked || !sec.querySelector(`input[name="${x.name}"]:checked`));
+  const nxt = inputs[inputs.indexOf(el) + 1];
+  if (nxt && nxt.type !== 'checkbox') return nxt.focus();
+  if (id === 'login') return login();
+  if (nxt) return nxt.focus();
+  touchAll(sec);
+  if (id === 'event' && V.campus(state.form.campus)) $('#err-campus').textContent = V.campus('');
+  const next = sec.nextElementSibling;
+  if (next) goTo(next.dataset.id);
+});
+addEventListener('keydown', (e) => {
+  if ((e.key !== '1' && e.key !== '2') || e.target.closest?.('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!secEl('choose') || nearest() !== 'choose') return;
+  e.preventDefault();                       // otherwise the digit is typed into the field that receives focus next
+  setMode(e.key === '1' ? 'apply' : 'search');
+});
+
+/* ---------- scroll → distance along the route ---------- */
+let knots = [], cur = STN.hero, barrier = 0, raf = 0, view = { s: 1, fx: 0, fy: 0 };
+const lenOf = (id) => typeof SECTIONS[id].len === 'function' ? SECTIONS[id].len() : SECTIONS[id].len;
+function layout() {
+  const vh = innerHeight, vw = innerWidth, m = mobileMQ.matches, d = vh * 0.12;
+  view = m ? { s: vh / 1500, fx: vw / 2, fy: vh * 0.2 } : { s: vh / 1000, fx: Math.max(160, (vw - 440 - vw * 0.07) / 2), fy: vh * 0.58 };
+  knots = [];
+  // the page ends exactly where the last card sits at its resting position, so "end of page" = "car stopped at this station"
+  const lastCard = flow.lastElementChild?.firstElementChild;
+  if (lastCard) { const h = lastCard.offsetHeight, padB = Math.max(24, Math.round(m ? vh * 0.66 - h : vh / 2 - h / 2)) + 'px'; if (flow.style.paddingBottom !== padB) flow.style.paddingBottom = padB; }
+  for (const sec of flow.children) {
+    // offsetTop/offsetHeight ignore the card's entrance transform, so a card that is still sliding in measures the same
+    const id = sec.dataset.id, card = sec.firstElementChild, top = flow.offsetTop + card.offsetTop, h = card.offsetHeight;
+    const anchor = id === 'hero' ? 0 : Math.max(0, m ? top - vh * 0.34 : h > vh - 90 ? top - 70 : top + h / 2 - vh / 2);
+    knots.push({ id, y0: anchor - d, y1: anchor + d, len: lenOf(id) });
+  }
+  kick(); updateHud();
+}
+function targetLen() {
+  const y = scrollY;
+  if (!knots.length) return cur;
+  if (reduceMotion) return knots.reduce((a, b) => Math.abs((b.y0 + b.y1) / 2 - y) < Math.abs((a.y0 + a.y1) / 2 - y) ? b : a).len;
+  for (let i = 0; i < knots.length; i++) {
+    const k = knots[i];
+    if (y <= k.y1) {
+      if (i === 0 || y >= k.y0) return k.len;
+      const p = knots[i - 1], t = Math.min(1, Math.max(0, (y - p.y1) / Math.max(1, k.y0 - p.y1)));
+      return p.len + (k.len - p.len) * (t * t * (3 - 2 * t));
+    }
+  }
+  return knots[knots.length - 1].len;
+}
+function nearest() { const y = scrollY; let best = knots[0]; for (const k of knots) if (Math.abs((k.y0 + k.y1) / 2 - y) < Math.abs((best.y0 + best.y1) / 2 - y)) best = k; return best?.id; }
+function draw() {
+  const key = state.mode === 'search' ? 'search' : 'apply', path = paths[key], T = total[key], L = Math.min(cur, T);
+  const p = path.getPointAtLength(L), a = path.getPointAtLength(Math.max(0, L - 10)), b = path.getPointAtLength(Math.min(T, L + 10));
+  const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 90;
+  carEl.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${ang.toFixed(2)})`);
+  barrierEl.setAttribute('transform', `rotate(${(barrier * 86).toFixed(2)} 468 3120)`);
+  world.setAttribute('transform', `translate(${(view.fx - p.x * view.s).toFixed(2)} ${(view.fy - p.y * view.s).toFixed(2)}) scale(${view.s.toFixed(4)})`);
+  $('#progress').style.transform = `scaleX(${(L / T).toFixed(4)})`;
+}
+let lastT = 0;
+function tick(now) {
+  raf = 0;
+  const tgt = targetLen(), bt = state.user ? 1 : 0;
+  const dt = Math.min(500, lastT ? now - lastT : 16.7); lastT = now;      // time-based easing: same feel at 60 Hz, 120 Hz or a slow frame
+  if (reduceMotion) { cur = tgt; barrier = bt; }
+  else { cur += (tgt - cur) * (1 - Math.exp(-dt / 96)); barrier += (bt - barrier) * (1 - Math.exp(-dt / 230)); if (Math.abs(tgt - cur) < 0.05) cur = tgt; if (Math.abs(bt - barrier) < 0.002) barrier = bt; }
+  draw();
+  if (cur !== tgt || barrier !== bt) kick(); else lastT = 0;
+}
+function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+function updateHud() {
+  const id = nearest(), pill = $('#pill'); if (!id) return;
+  const i = knots.findIndex((k) => k.id === id);
+  $('#where').textContent = `${SECTIONS[id].name}${state.user ? '　·　' + state.user : ''}`;
+  const maxY = document.documentElement.scrollHeight - innerHeight, last = knots[knots.length - 1];
+  const more = i < knots.length - 1 || scrollY < (last.y0 + last.y1) / 2 - innerHeight * 0.2;
+  let msg = '';
+  if (more && scrollY < maxY - 4) msg = '繼續往下捲動 ↓';
+  else { const s = SECTIONS[last.id]; if (s.blocked && !(last.id === 'confirm' && state.submitted)) msg = last.id === 'confirm' && !allOK() ? '前面還有欄位要修正' : s.blocked; }
+  if (pill.textContent !== msg) pill.textContent = msg;
+  pill.hidden = !msg;
+}
+let pendingY = null;                         // where a programmatic scroll is heading (read by the e2e script only)
+addEventListener('scroll', () => { if (pendingY !== null && Math.abs(scrollY - pendingY) < 2) pendingY = null; kick(); updateHud(); }, { passive: true });
+addEventListener('resize', layout);
+mobileMQ.addEventListener('change', layout);
+if ('ResizeObserver' in window) new ResizeObserver(layout).observe(flow);
+
+/* ---------- boot ---------- */
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+ensure('hero'); ensure('login');
+layout(); cur = targetLen(); draw();
+window.__poc = { state, get cur() { return cur; }, get target() { return targetLen(); }, get barrier() { return barrier; }, get pendingY() { return pendingY; }, total, STN, knots: () => knots, MIN_DATE };
+</script>
+</body>
+</html>
