@@ -73,13 +73,14 @@ try {
 
   check('boot: only hero + login exist', (await secs()) === 'hero,login', await secs());
   check('boot: car at start', near(await js(`__poc.cur`), P.STN.hero));
-  check('pov: first-person view is on by default and draws the scene', await js(`__poc.pov.on && document.body.classList.contains('pov') && __poc.pov.triangles > 5000`), String(await js(`__poc.pov.triangles`)));
-  check('pov: map becomes a corner inset', await js(`document.getElementById('scene').getBoundingClientRect().width === 200`));
+  check('map: top view is the default', await js(`!__poc.pov.on && !document.body.classList.contains('pov') && document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
+  check('map: rendered base image loads and is placed on the map', await js(`(async () => { const el = document.querySelector('#world image'); if (!el) return false; const im = new Image(); im.src = el.getAttribute('href'); await im.decode(); return im.naturalWidth === BOAI_TOP.w && el.getBBox().width === (BOAI_TOP.ext.x1 - BOAI_TOP.ext.x0) * 12; })()`));
   await shot('01-hero.jpg');
   await js(`document.getElementById('btn-view').click()`);
-  check('pov: button switches back to the full map', await js(`!__poc.pov.on && !document.body.classList.contains('pov') && document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
-  await shot('01b-hero-map.jpg');
+  check('pov: button switches to first-person and draws the scene', await js(`__poc.pov.on && document.body.classList.contains('pov') && __poc.pov.triangles > 5000 && document.getElementById('scene').getBoundingClientRect().width === 200`), String(await js(`__poc.pov.triangles`)));
+  await shot('01b-hero-pov.jpg');
   await js(`document.getElementById('btn-view').click()`);
+  check('pov: button switches back to the full map', await js(`!__poc.pov.on && document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
 
   // scrubbing: car distance follows scroll monotonically
   const samples = [];
@@ -156,10 +157,12 @@ try {
   check('submit: form is locked afterwards', await js(`document.getElementById('f-unit').disabled && document.getElementById('g-0-plate').disabled`));
   const xy = await carXY();
   check('submit: car is at the mapped parking entrance (stops at 108 m E, 60.5 m S of origin, 4.5 m short of it)', near(await js(`__poc.cur`), P.total.apply) && near(xy[0], 108 * 12, 3) && near(xy[1], 60.5 * 12, 3), xy.join(','));
-  const cam = await js(`[__poc.pov.camera.position.x, __poc.pov.camera.position.y, __poc.pov.camera.position.z]`);
-  check('pov: camera sits at the car, at eye height', near(cam[0], 108, 0.3) && near(cam[1], 1.25, 0.01) && near(cam[2], 60.5, 0.3), cam.map((v) => v.toFixed(1)).join(','));
   await sleep(600);
   await shot('08-parked.jpg');
+  await js(`document.getElementById('btn-view').click()`);
+  const cam = await js(`[__poc.pov.camera.position.x, __poc.pov.camera.position.y, __poc.pov.camera.position.z]`);
+  check('pov: camera sits at the car, at eye height', near(cam[0], 108, 0.3) && near(cam[1], 1.25, 0.01) && near(cam[2], 60.5, 0.3), cam.map((v) => v.toFixed(1)).join(','));
+  await js(`document.getElementById('btn-view').click()`);
 
   await js(`document.getElementById('btn-track').click()`); await settle();
   check('search: route switches to the office', (await secs()) === 'hero,login,choose,search' && near(await js(`__poc.cur`), P.total.search), `${await secs()} ${await js(`__poc.cur`)}`);
