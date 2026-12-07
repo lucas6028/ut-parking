@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>到校路線預覽 dev</title>
+<style>
+  html,body{height:100%;margin:0;background:#cfdde6;font:13px system-ui,"Microsoft JhengHei",sans-serif}
+  #stage{position:fixed;inset:0}
+  #bar{position:fixed;left:8px;bottom:8px;right:8px;z-index:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(255,255,255,.9);padding:6px 8px;border-radius:8px}
+  #bar button,#bar input{font:inherit}
+  #log{position:fixed;left:8px;top:8px;z-index:2;background:rgba(255,255,255,.85);padding:4px 8px;border-radius:6px;max-width:60vw;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="log">loading…</div>
+<div id="bar">
+  <button id="play">play</button><button id="pause">pause</button>
+  <span>step</span>
+  <button data-step="0">0</button><button data-step="1">1</button><button data-step="2">2</button><button data-step="3">3</button><button data-step="4">4</button>
+  <button id="speed">speed x1</button><button id="view">view: follow</button>
+  <label><input type="checkbox" id="reg"> registered</label>
+  <button id="cont">continueAsRegistered</button>
+  <label>plate <input id="plate" value="ABC-1234" size="9"></label>
+</div>
+<script type="module">
+  const q = new URLSearchParams(location.search);
+  const $ = (s) => document.querySelector(s);
+  const log = (t) => { $('#log').textContent = t; };
+  const events = [];
+  const { createArrivalPreview } = await import('./src/visitor/preview.js');
+  $('#reg').checked = q.get('reg') !== '0';
+  const p = await createArrivalPreview($('#stage'), {
+    plate: $('#plate').value, registered: $('#reg').checked, quality: q.get('q') || 'high',
+    onProgress: (t) => log(t),
+    onStep: (i) => { events.push(['step', i]); log('step ' + i); },
+    onGate: (r) => { events.push(['gate', r.phase, r.open]); log('gate ' + JSON.stringify(r)); },
+    onEnd: () => { events.push(['end']); log('end'); },
+  });
+  window.__p = p; window.__events = events;
+  $('#play').onclick = () => p.play();
+  $('#pause').onclick = () => p.pause();
+  document.querySelectorAll('[data-step]').forEach((b) => (b.onclick = () => p.seekStep(+b.dataset.step)));
+  let sp = 1; $('#speed').onclick = () => { sp = sp === 1 ? 2 : 1; p.setSpeed(sp); $('#speed').textContent = 'speed x' + sp; };
+  let v = 'follow'; $('#view').onclick = () => { v = v === 'follow' ? 'overview' : 'follow'; p.setView(v); $('#view').textContent = 'view: ' + v; };
+  $('#reg').onchange = (e) => p.setRegistered(e.target.checked);
+  $('#cont').onclick = () => p.continueAsRegistered();
+  $('#plate').oninput = (e) => p.setPlate(e.target.value);
+  log('ready');
+</script>
+</body>
+</html>

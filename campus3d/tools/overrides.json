@@ -1,0 +1,42 @@
+{
+  "_doc": "Per-building facts that OSM lacks. Every value carries its source. sv:* = Google Street View look (reference only, nothing copied); ut:3d = the school's own 3D campus illustration; ut:intl = UTaipei international office building directory PDF; est = visual estimate.",
+  "boai": {
+    "w229885648": {"name": "勤樸樓", "floors": {"v": 7, "src": "osm:building:levels"}, "floorH": {"v": 3.6, "src": "est"},
+      "style": {"v": "brick_grid", "src": "sv:重慶南路 view east (red brick tile, white window frames)"}},
+    "w229885665": {"name": "學生宿舍", "floors": {"v": 4, "src": "osm:building:levels"}, "floorH": {"v": 3.3, "src": "est"},
+      "style": {"v": "dorm_beige", "src": "ut:3d (beige with horizontal stripes)"}},
+    "w229885655": {"name": "公誠樓", "floors": {"v": 6, "src": "ut:intl (6F + B1)"}, "floorH": {"v": 3.9, "src": "est (gym + pool floors)"},
+      "style": {"v": "beige_ac", "src": "sv:公園路 view west (beige tile, many split AC units)"}},
+    "w229885658": {"name": "中正堂", "height": {"v": 21.0, "src": "est from sv:愛國西路/公園路 corner + ut:3d"},
+      "style": {"v": "hall_fins", "src": "sv:愛國西路 corner (white volume, tall narrow windows) + ut:3d (dark vertical slits)"}},
+    "w229885646": {"name": "藝術館", "floors": {"v": 5, "src": "est from sv:公園路"}, "floorH": {"v": 3.6, "src": "est"},
+      "style": {"v": "brown_pilaster", "src": "sv:公園路 view west (dark khaki wall, white vertical column strip)"}},
+    "r4814946": {"name": "科學館", "floors": {"v": 6, "src": "est from ut:3d"}, "floorH": {"v": 3.6, "src": "est"},
+      "style": {"v": "white_balcony", "src": "ut:3d (white/grey, continuous balconies) + sv:重慶南路"}},
+    "w229885664": {"name": "圖書館", "floors": {"v": 4, "src": "osm:building:levels"}, "floorH": {"v": 4.2, "src": "est"},
+      "style": {"v": "library_louvre", "src": "sv:愛國西路 + 重慶南路 (white walls, timber-colour vertical louvres, green-tint glass base)"}},
+    "w229885652": {"name": "行政大樓", "floors": {"v": 5, "src": "osm:building:levels + ut:intl"}, "floorH": {"v": 3.7, "src": "est"},
+      "style": {"v": "admin_bands", "src": "ut:3d (white, horizontal window bands)"}},
+    "w229885643": {"name": "音樂館", "floors": {"v": 5, "src": "est from ut:3d"}, "floorH": {"v": 3.6, "src": "est"},
+      "style": {"v": "music_orange", "src": "ut:3d (orange-beige)"}},
+    "w542047446": {"name": "地下學生餐廳", "height": {"v": 1.2, "src": "osm addr:floor=B1 (sunken; roof just above grade)"},
+      "style": {"v": "green_roof", "src": "est"}},
+    "w1106752401": {"floors": {"v": 2, "src": "est"}, "floorH": {"v": 3.3, "src": "est"}, "style": {"v": "plain_white", "src": "est"}},
+    "w1106752402": {"floors": {"v": 1, "src": "est"}, "floorH": {"v": 3.3, "src": "est"}, "style": {"v": "plain_white", "src": "est"}},
+    "w247442014": {"name": "集會台", "height": {"v": 4.8, "src": "est"}, "style": {"v": "stage", "src": "est (open stage beside the track)"}},
+    "w1543182253": {"name": "警衛室", "height": {"v": 3.4, "src": "est"}, "style": {"v": "plain_white", "src": "est"}},
+    "w253163852": {"name": "體育器材室", "height": {"v": 3.2, "src": "est"}, "style": {"v": "plain_white", "src": "est"}}
+  },
+  "tianmu": {
+    "w259911540": {"name": "詩欣館", "height": {"v": 24.0, "src": "est from sv:士東路299巷 (about 6 tall floors)"},
+      "style": {"v": "shixin_vault", "src": "sv:士東路299巷 (white mosaic tile, pink bands) + aerial (large white curved roof)"}},
+    "w262941451": {"name": "體育館", "height": {"v": 17.0, "src": "osm levels=3 x arena floor height (est)"},
+      "style": {"v": "gym_dome", "src": "sv:忠誠路二段207巷 (beige large tiles, pink base, blue mosaic pilasters) + ut:3d (pale dome roof)"}},
+    "w262945676": {"name": "鴻坦樓", "floors": {"v": 8, "src": "osm:building:levels"}, "floorH": {"v": 3.6, "src": "est"},
+      "style": {"v": "white_xbrace", "src": "sv:207巷 (white frame with diagonal braces)"}},
+    "w262945677": {"name": "行政大樓", "floors": {"v": 12, "src": "osm:building:levels"}, "floorH": {"v": 3.4, "src": "est"},
+      "style": {"v": "tianmu_tile", "src": "sv:士東路299巷 (white square tile, pink columns, green glass)"}},
+    "w262945678": {"name": "科資大樓", "floors": {"v": 10, "src": "osm:building:levels"}, "floorH": {"v": 3.4, "src": "est"},
+      "style": {"v": "tianmu_tile", "src": "sv:士東路299巷"}}
+  }
+}

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>北市大訪客臨停登記</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="page" id="page">
+  <header class="masthead">
+    <div class="title-row">
+      <h1>北市大訪客臨停登記</h1>
+      <span class="pill pill-neutral">課程原型・非官方系統</span>
+    </div>
+    <p class="notice">這是課程作品的原型，不是臺北市立大學的正式系統。資料只存在這個瀏覽器，不會送出。</p>
+  </header>
+
+  <div class="layout">
+    <main class="app-col" id="appCol">
+      <section class="card" aria-labelledby="inviteTitle">
+        <div class="card-head">
+          <h2 id="inviteTitle">邀請資訊</h2>
+          <span class="badge">範例資料</span>
+        </div>
+        <dl class="facts">
+          <div><dt>主辦單位</dt><dd>運動科學研究所（範例）</dd></div>
+          <div><dt>承辦人</dt><dd>王小明（範例）</dd></div>
+          <div><dt>活動名稱</dt><dd>運動科學專題演講（範例）</dd></div>
+          <div><dt>活動日期</dt><dd class="num" id="eventDateText"></dd></div>
+          <div><dt>停車校區</dt><dd>天母校區（忠誠路二段 207 巷停車場）</dd></div>
+          <div><dt>登記期限</dt><dd class="num" id="deadlineText"></dd></div>
+        </dl>
+        <p class="small">主辦單位須在活動 2 日前（扣除例假日）送出申請。期限只扣除週六、週日，未計入國定假日。</p>
+        <p class="small">訪客自行登記是本專案的設計提案，正式表單由主辦單位填寫貴賓名單。</p>
+      </section>
+
+      <section class="card" id="formCard" aria-labelledby="formTitle">
+        <div class="card-head"><h2 id="formTitle">填寫車輛資料</h2></div>
+        <div id="returnedNote" class="inline-note note-err" hidden></div>
+        <div id="editWarn" class="inline-note note-warn" hidden>此登記已建檔。修改後會重新進入審核，建檔前柵欄不會為新車號開啟。</div>
+        <form id="vehicleForm" novalidate>
+          <div id="errSummary" class="err-summary" tabindex="-1" role="alert" hidden></div>
+
+          <div class="field">
+            <label for="plate">車號</label>
+            <div class="plate-row">
+              <input id="plate" name="plate" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="plateHelp plateErr" maxlength="12">
+              <div class="plate-box">
+                <div class="plate" id="platePreview" aria-hidden="true"><span id="platePreviewText">ABC-1234</span></div>
+                <span class="plate-tag" id="plateTag">範例</span>
+              </div>
+            </div>
+            <p class="help" id="plateHelp">柵欄攝影機會讀這個車號，請和行照核對。</p>
+            <p class="err" id="plateErr" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="plate2">再次輸入車號</label>
+            <input id="plate2" name="plate2" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="plate2Err" maxlength="12">
+            <p class="err" id="plate2Err" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="name">姓名</label>
+            <input id="name" name="name" type="text" autocomplete="name" aria-describedby="nameErr">
+            <p class="err" id="nameErr" hidden></p>
+          </div>
+
+          <div class="field">
+            <label for="phone">手機</label>
+            <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0912-345-678" aria-describedby="phoneErr">
+            <p class="err" id="phoneErr" hidden></p>
+          </div>
+
+          <div class="field-pair">
+            <div class="field">
+              <label for="enter">預計進入時間</label>
+              <input id="enter" name="enter" type="time" value="08:30" aria-describedby="enterErr">
+              <p class="err" id="enterErr" hidden></p>
+            </div>
+            <div class="field">
+              <label for="leave">預計離開時間</label>
+              <input id="leave" name="leave" type="time" value="17:30" aria-describedby="leaveErr">
+              <p class="err" id="leaveErr" hidden></p>
+            </div>
+          </div>
+          <p class="help">進出日期為活動當天：<span class="num" id="timeDateText"></span></p>
+
+          <div class="field">
+            <div class="check">
+              <input id="agree" name="agree" type="checkbox" aria-describedby="agreeErr">
+              <label for="agree">我了解：校內請依標示速限行駛、停在停車格線內，違規者之後的申請可能被拒絕；學校不負責車輛保管。</label>
+            </div>
+            <p class="err" id="agreeErr" hidden></p>
+          </div>
+
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" id="submitBtn">送出登記</button>
+            <button type="button" class="btn" id="cancelEditBtn" hidden>取消修改</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" id="progressCard" aria-labelledby="progressTitle" hidden>
+        <div class="card-head">
+          <h2 id="progressTitle">審核進度</h2>
+          <span class="pill" id="statusPill"></span>
+        </div>
+        <div class="summary" id="summary"></div>
+        <div id="returnedBox" class="inline-note note-err" hidden></div>
+        <ol class="timeline" id="timeline"></ol>
+        <div id="editWarn2" class="inline-note note-warn" hidden>此登記已建檔。若修改資料，需要重新審核。</div>
+        <div class="actions">
+          <button type="button" class="btn" id="editBtn">修改登記資料</button>
+          <button type="button" class="btn" id="withdrawBtn">撤回登記</button>
+        </div>
+        <div class="confirm" id="withdrawConfirm" hidden>
+          <p>撤回後會回到未送出狀態，已填的資料會保留在表單。確定撤回？</p>
+          <div class="actions">
+            <button type="button" class="btn btn-danger" id="withdrawYes">確定撤回</button>
+            <button type="button" class="btn" id="withdrawNo">取消</button>
+          </div>
+        </div>
+        <div class="log" id="historyBox">
+          <h3>處理紀錄</h3>
+          <ul id="historyList"></ul>
+        </div>
+      </section>
+
+      <section class="demo-box" aria-labelledby="demoTitle">
+        <h2 id="demoTitle">展示控制｜模擬行政端操作，正式系統由承辦人與事務組處理</h2>
+        <div class="actions">
+          <button type="button" class="btn" id="advanceBtn">推進到下一階段</button>
+          <button type="button" class="btn" id="returnBtn">退回（車號有誤）</button>
+          <button type="button" class="btn" id="clearBtn">清除展示資料</button>
+        </div>
+        <div class="confirm" id="clearConfirm" hidden>
+          <p>這會刪除這個瀏覽器中的登記資料與處理紀錄。確定清除？</p>
+          <div class="actions">
+            <button type="button" class="btn btn-danger" id="clearYes">確定清除</button>
+            <button type="button" class="btn" id="clearNo">取消</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="guide-col" aria-labelledby="guideTitle">
+      <div class="guide">
+        <h2 id="guideTitle">到校指引</h2>
+        <p class="entrance"><strong id="entranceName"></strong><span id="entranceWhere"></span></p>
+        <ol class="steps" id="guideSteps"></ol>
+        <p class="gate-note" id="gateNote"></p>
+        <p class="sources" id="sources"></p>
+        <div class="preview-open">
+          <button type="button" class="btn btn-primary" id="openPreviewBtn">預覽到校路線（3D）</button>
+          <p class="help">會下載約 10 MB 的校園模型，手機可能需要 10 秒以上。</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay" id="previewDialog" role="dialog" aria-modal="true" aria-labelledby="previewTitle" hidden>
+  <div class="dlg">
+    <div class="dlg-head">
+      <h2 id="previewTitle">到校路線預覽（3D）</h2>
+      <button type="button" class="btn" id="closePreviewBtn">關閉</button>
+    </div>
+    <div class="dlg-body">
+      <div class="stage-wrap">
+        <div id="previewStage" class="stage"></div>
+      </div>
+      <div class="side">
+        <p class="loading" id="previewLoading" role="status"></p>
+        <p class="fail" id="previewFail" hidden>無法載入 3D 預覽（瀏覽器不支援 WebGL 或載入失敗）。上方的文字路線說明不受影響。</p>
+        <ol class="step-btns" id="previewSteps"></ol>
+        <div class="gate-card" id="gateCard" aria-live="polite"></div>
+        <div class="controls">
+          <button type="button" class="btn" id="playBtn" aria-pressed="false">播放</button>
+          <button type="button" class="btn" id="speedBtn">速度 1×</button>
+          <button type="button" class="btn" id="viewBtn">視角 跟車</button>
+        </div>
+        <p class="small" id="previewNote">建物、道路與地形依開放資料等比例重建；柵欄外觀、車輛與停車位置為示意。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/visitor/app.js"></script>
+</body>
+</html>

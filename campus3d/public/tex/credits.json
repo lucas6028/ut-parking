@@ -1,0 +1,21 @@
+{
+ "asphalt": "https://polyhaven.com/a/asphalt_02",
+ "track": "https://polyhaven.com/a/rubberized_track",
+ "pavers": "https://polyhaven.com/a/granite_tile",
+ "plaza": "https://polyhaven.com/a/grey_tiles",
+ "grass": "https://polyhaven.com/a/sparse_grass",
+ "brick": "https://polyhaven.com/a/large_red_bricks",
+ "facade_tile": "https://polyhaven.com/a/long_white_tiles",
+ "concrete_tile": "https://polyhaven.com/a/concrete_wall_004",
+ "plaster": "https://polyhaven.com/a/white_stucco",
+ "mosaic": "https://polyhaven.com/a/blue_floor_tiles_01",
+ "roof_concrete": "https://polyhaven.com/a/concrete_floor_worn_001",
+ "clay_roof": "https://polyhaven.com/a/clay_roof_tiles_02",
+ "wood": "https://polyhaven.com/a/fine_grained_wood",
+ "bark": "https://polyhaven.com/a/japanese_camphor_bark",
+ "palm_bark": "https://polyhaven.com/a/palm_bark",
+ "leaf_litter": "https://polyhaven.com/a/forest_leaves_02",
+ "metal": "https://polyhaven.com/a/box_profile_metal_sheet",
+ "roof_tile": "https://polyhaven.com/a/anti_skid_tiles",
+ "sky": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky"
+}
