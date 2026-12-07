@@ -16,7 +16,7 @@ const proc = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `
   '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [], problems = [];
-const check = (name, ok, info = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' — ' + info : ''}`); };
+const check = (name, ok, info = '') => { process.stderr.write(ok ? '.' : 'F'); results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' — ' + info : ''}`); };
 
 let ws, id = 0; const pending = new Map();
 async function connect() {
@@ -50,7 +50,7 @@ const setVal = (sel, v) => js(`(() => { const el = document.querySelector(${JSON
 // smooth scrolling. So let go of the field while waiting for the scroll and the car to come to rest, then give focus back.
 const settle = async () => {
   await js(`(() => { const el = document.activeElement; window.__held = el && el.tagName === 'INPUT' ? el : null; window.__held?.blur(); })()`);
-  await until(`__poc.pendingY === null || Math.abs(scrollY - __poc.pendingY) < 2`, 15000);
+  await until(`__poc.pendingY === null`, 15000);
   await until(`new Promise(r => { const y = scrollY; setTimeout(() => r(scrollY === y), 400); })`, 15000);
   const ok = await until(`Math.abs(__poc.cur - __poc.target) < 1`, 15000);
   await js(`window.__held?.focus({ preventScroll: true })`);
@@ -82,6 +82,14 @@ try {
   await js(`document.getElementById('btn-view').click()`);
   check('pov: button switches back to the full map', await js(`!__poc.pov.on && document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
 
+  // buttons as an alternative to scrolling
+  await js(`document.querySelector('[data-nav=start]').click()`); await settle();
+  check('buttons: 開始 drives to the gate without scrolling', near(await js(`__poc.cur`), P.STN.login), String(await js(`__poc.cur`)));
+  await js(`document.querySelector('#s-login [data-nav=prev]').click()`); await settle();
+  check('buttons: 上一步 goes back', near(await js(`__poc.cur`), P.STN.hero) && (await js(`scrollY`)) === 0);
+  check('buttons: bottom hint is a working button', await js(`!document.getElementById('pill').disabled`) && (await js(`document.getElementById('pill').click()`), await settle(), near(await js(`__poc.cur`), P.STN.login)));
+  check('buttons: hint is not clickable while the step is incomplete', await js(`document.getElementById('pill').disabled && document.getElementById('pill').textContent.includes('登入')`));
+  await js(`scrollTo(0, 0)`); await settle();
   // scrubbing: car distance follows scroll monotonically
   const samples = [];
   const maxY0 = await js(`document.documentElement.scrollHeight - innerHeight`);
@@ -104,6 +112,7 @@ try {
   check('login: choose step appears', (await secs()) === 'hero,login,choose');
   check('login: barrier opens', await until(`__poc.barrier === 1`));
   check('login: password not kept in the field', (await js(`document.getElementById('f-password').value`)) === '');
+  check('buttons: 進入校園 appears after login', await js(`!document.querySelector('#s-login [data-nav=next]').hidden`));
   await shot('03-login-open.jpg');
 
   await bottom();
@@ -113,11 +122,16 @@ try {
   await bottom();
   await shot('04-choose.jpg');
   await js(`document.activeElement.blur()`);
+  const tGo = Date.now();
   await key('1', 'Digit1', 49);
+  await until(`__poc.pendingY === null`, 15000);
+  check('pace: the drive from the fork to step 3 takes its time (1.2–3.6 s, was a fixed quick scroll)', Date.now() - tGo >= 1200 && Date.now() - tGo < 3800, (Date.now() - tGo) + ' ms');
   check('choose: key 1 opens the application route', (await secs()) === 'hero,login,choose,unit' && (await js(`__poc.state.mode`)) === 'apply');
   await settle();
   check('unit: first field focused, key not typed into it, car at station', (await active()) === 'f-unit' && (await js(`document.getElementById('f-unit').value`)) === '' && near(await js(`__poc.cur`), P.STN.unit), `${await active()} ${await js(`__poc.cur`)}`);
 
+  await js(`document.querySelector('#s-unit [data-nav=next]').click()`);
+  check('buttons: 下一步 on an empty step shows what is missing and stays', (await secs()).endsWith('unit') && (await js(`document.querySelector('#s-unit .err').textContent`)) !== '' && (await active()) === 'f-unit');
   await type('體育學系'); await enter(); await type('王小明'); await enter(); await type('not-an-email');
   check('unit: invalid email keeps the next step locked', (await secs()).endsWith('unit'));
   await js(`document.activeElement.select()`); await type('wang@utaipei.edu.tw');
