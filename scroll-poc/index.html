@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>臨時停車申請 · 捲動式概念驗證</title>
+<title>臨時停車申請 · 捲動式概念驗證 v2（博愛校區）</title>
 <style>
   :root {
     --ink: #17231f; --muted: #5b6b65; --line: #cfd8d4; --brand: #0f5c4d; --brand-2: #0b4539;
@@ -142,7 +142,7 @@
 <div id="stage" aria-hidden="true"><svg id="scene" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg></div>
 
 <header class="topbar">
-  <b>臺北市立大學 臨時停車申請</b><span class="tag">概念驗證</span>
+  <b>臺北市立大學 臨時停車申請</b><span class="tag">概念驗證 v2 · 博愛校區</span>
   <span class="where" id="where"></span>
   <div class="progress" id="progress"></div>
 </header>
@@ -150,8 +150,9 @@
 <main id="flow"></main>
 
 <div class="pill" id="pill" role="status" aria-live="polite" hidden></div>
-<div class="disclaimer">場景為示意圖，非實際校園配置</div>
+<div class="disclaimer">地圖資料 © OpenStreetMap contributors；柵欄位置為示意</div>
 
+<script src="boai-data.js"></script>
 <script>
 'use strict';
 /* ============================================================================================
@@ -164,11 +165,24 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mobileMQ = matchMedia('(max-width: 820px)');
 
-/* ---------- world geometry (units ≈ px at scale 1; the car drives "up", toward smaller y) ---------- */
-const D_APPLY = 'M400 4000 L400 900 Q400 760 540 760 L640 760 Q700 760 700 700 L700 640';
-const D_SEARCH = 'M400 4000 L400 2560 Q400 2400 540 2400 L660 2400 Q760 2400 760 2300 L760 2120';
-const FORK_LEN = 1440;                       // both paths are identical up to here
-const STN = { hero: 150, login: 800, choose: 1300, unit: 1850, event: 2300, guests: 2700, confirm: 3040 };
+/* ---------- world geometry: real 博愛 campus layout from OpenStreetMap ----------
+   Source data is in metres (x east, y north). World units = metres × U, with y flipped so north is up on screen. */
+const B = window.BOAI, U = 12;
+const W = ([x, y]) => [x * U, -y * U];
+// The route follows OSM's mapped driveways: 愛國西路 frontage road (one-way, westbound) → main gate in-lane →
+// junction in front of 行政大樓 → east driveway to the mapped parking entrance beside 公誠樓.
+const R_SHARED = [[78, -114.6], [-6, -104], [-15.5, -101.5], [-18, -91], [-16.2, -82], [-19, -76], [-18, -67], [-15, -48]];
+const R_APPLY = [[12, -51], [22, -53], [34, -54], [43, -55], [47, -56], [91, -61], [93, -62], [104, -63], [107, -62], [108, -60.5]];   // stops just short of the mapped parking entrance at (108, -56)
+const R_SEARCH = [[-40, -45.1]];
+function roundedPath(ptsM, radM = 5) {
+  const p = ptsM.map(W), r0 = radM * U; let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const a = p[i - 1], b = p[i], c = p[i + 1], la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(r0, la / 2, lc / 2);
+    d += ` L${(b[0] - (b[0] - a[0]) / la * r).toFixed(1)} ${(b[1] - (b[1] - a[1]) / la * r).toFixed(1)} Q${b[0].toFixed(1)} ${b[1].toFixed(1)} ${(b[0] + (c[0] - b[0]) / lc * r).toFixed(1)} ${(b[1] + (c[1] - b[1]) / lc * r).toFixed(1)}`;
+  }
+  const e = p[p.length - 1]; return d + ` L${e[0].toFixed(1)} ${e[1].toFixed(1)}`;
+}
+const D_APPLY = roundedPath([...R_SHARED, ...R_APPLY]), D_SEARCH = roundedPath([...R_SHARED, ...R_SEARCH]);
 
 const NS = 'http://www.w3.org/2000/svg';
 function S(tag, attrs, parent) {
@@ -183,113 +197,83 @@ const world = $('#world');
 const paths = { apply: S('path', { d: D_APPLY, fill: 'none' }), search: S('path', { d: D_SEARCH, fill: 'none' }) };
 const defs = S('defs', {}, $('#scene')); defs.append(paths.apply, paths.search);
 const total = { apply: paths.apply.getTotalLength(), search: paths.search.getTotalLength() };
+// distance along a route at the point nearest to a map position (metres)
+function lenAt(key, m) { const [x, y] = W(m); let best = 0, bd = Infinity; for (let l = 0; l <= total[key]; l += 2) { const p = paths[key].getPointAtLength(l), q = (p.x - x) ** 2 + (p.y - y) ** 2; if (q < bd) { bd = q; best = l; } } return best; }
+const STN = { hero: lenAt('apply', [62, -112.6]), login: lenAt('apply', [-17.1, -95.2]), choose: lenAt('apply', [-18, -67]),
+  unit: lenAt('apply', [10, -50.8]), event: lenAt('apply', [45, -55.6]), guests: lenAt('apply', [72, -58.8]), confirm: lenAt('apply', [97, -62.4]) };
+const FORK_LEN = lenAt('apply', [-16.2, -56]);   // both routes are identical up to here (just before the junction corner)
 let barrierEl, carEl;
+const BARRIER = W([-14.6, -90.6]);               // barrier position is illustrative; OSM does not map it
 
 (function buildWorld() {
   const g = (parent = world) => S('g', {}, parent);
   const rect = (p, x, y, w, h, fill, rx = 0, extra = {}) => S('rect', { x, y, width: w, height: h, fill, rx, ...extra }, p);
-  const ground = g(), roads = g(), deco = g(), bld = g(), trees = g(), signs = g();
+  const poly = (pts) => pts.map(W).map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+  const ground = g(), areas = g(), roads = g(), walls = g(), bld = g(), trees = g(), signs = g();
+  const r = rng(11);
 
-  // ground: city pavement below the wall, campus lawn above it
-  rect(ground, -4000, -2000, 9000, 5120, '#cfe2bd');
-  rect(ground, -4000, 3120, 9000, 2400, '#e4e0d6');
-  S('ellipse', { cx: 150, cy: 2650, rx: 190, ry: 120, fill: '#c3d9ae' }, ground);
-  S('ellipse', { cx: 760, cy: 3000, rx: 260, ry: 90, fill: '#c3d9ae' }, ground);
-  S('ellipse', { cx: 80, cy: 900, rx: 240, ry: 160, fill: '#c3d9ae' }, ground);
+  rect(ground, -6000, -6000, 12000, 12000, '#dfdbd0');
+  S('path', { d: poly(B.ring) + 'Z', fill: '#f0ecdf' }, ground);
 
-  // roads: kerb pass, then asphalt
-  const road = (d, w = 110) => { S('path', { d, fill: 'none', stroke: '#f1eee6', 'stroke-width': w + 14, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, roads); };
-  const tar = (d, w = 110) => { S('path', { d, fill: 'none', stroke: '#565c63', 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, roads); };
-  const cross = 'M-4000 3700 L5000 3700', street = 'M400 4700 L400 3990', apron = 'M760 2130 L760 2090';
-  // parking lot slab
-  [cross, street, D_APPLY, D_SEARCH, apron].forEach((d) => road(d));
-  rect(roads, 520, 520, 460, 320, '#f1eee6', 18);
-  rect(roads, 527, 527, 446, 306, '#565c63', 13);
-  [cross, street, D_APPLY, D_SEARCH, apron].forEach((d) => tar(d));
-  S('path', { d: cross, fill: 'none', stroke: '#f6d776', 'stroke-width': 3, 'stroke-dasharray': '34 26' }, roads);
-  for (const y of [3520, 2900, 2180, 1500, 1080]) S('path', { d: `M400 ${y - 22} l16 30 h-11 v22 h-10 v-22 h-11 z`, fill: 'rgba(255,255,255,.5)' }, roads);
-  // zebra crossing in front of the gate
-  for (let i = 0; i < 6; i++) rect(roads, 352 + i * 18, 3268, 9, 46, 'rgba(255,255,255,.75)');
-  // parking slots (top row), ours is the one centred on x=700
-  for (let i = 0; i <= 5; i++) rect(roads, 593 + i * 70, 560, 4, 140, 'rgba(255,255,255,.8)');
-  rect(roads, 667, 562, 66, 136, 'rgba(246,215,118,.22)', 4);
-  S('text', { x: 930, y: 818, 'font-size': 30, fill: 'rgba(255,255,255,.75)' }, roads).textContent = 'P';
+  // land use
+  const AREA = { grass: '#c3dcae', park: '#c3dcae', garden: '#bcd8a6', wood: '#a9cc94', parking: '#8f949b', motorcycle_parking: '#b9bcc1', swimming_pool: '#8fc7e8' };
+  const PITCH = { tennis: '#7fb7a4', basketball: '#d9a273', soccer: '#9ccf8a', multi: '#b7c98a' };
+  const drawArea = (a, fill, extra = {}) => S('path', { d: a.o.map((o) => poly(o) + 'Z').join('') + a.h.map((h) => poly(h) + 'Z').join(''), fill, 'fill-rule': 'evenodd', ...extra }, areas);
+  B.areas.filter((a) => AREA[a.k]).forEach((a) => drawArea(a, AREA[a.k]));
+  B.areas.filter((a) => a.k === 'track').forEach((a) => drawArea(a, '#c9684d'));
+  B.areas.filter((a) => a.k === 'pitch').forEach((a) => drawArea(a, PITCH[a.s] || '#a8cf95', { stroke: 'rgba(255,255,255,.7)', 'stroke-width': 2 }));
 
-  // running track
-  S('rect', { x: 560, y: 1130, width: 300, height: 400, rx: 150, fill: '#c9684d' }, deco);
-  S('rect', { x: 600, y: 1170, width: 220, height: 320, rx: 110, fill: '#9ccf8a' }, deco);
-  for (const k of [12, 24]) S('rect', { x: 560 + k, y: 1130 + k, width: 300 - 2 * k, height: 400 - 2 * k, rx: 150 - k, fill: 'none', stroke: 'rgba(255,255,255,.55)', 'stroke-width': 2 }, deco);
+  // paths for walking first, then carriageways (kerb pass, asphalt pass)
+  const WALK = new Set(['footway', 'path', 'steps', 'pedestrian', 'cycleway']);
+  const widthM = (rd) => rd.c === 'service' ? (rd.s ? 4.6 : 5.4) : rd.c === 'residential' ? 6 : (rd.l || 2) * 3.2;   // OSM has no widths: lanes × 3.2 m, driveways ≈ 5 m
+  const stroke = (d, colour, w, parent = roads, extra = {}) => S('path', { d, fill: 'none', stroke: colour, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra }, parent);
+  B.roads.filter((rd) => WALK.has(rd.c)).forEach((rd) => stroke(poly(rd.p), '#f7f3e8', 2.2 * U, areas));
+  const drive = B.roads.filter((rd) => !WALK.has(rd.c));
+  drive.forEach((rd) => stroke(poly(rd.p), '#f1eee6', (widthM(rd) + 1.2) * U));
+  [D_APPLY, D_SEARCH].forEach((d) => stroke(d, '#f1eee6', 6.6 * U));
+  drive.forEach((rd) => stroke(poly(rd.p), '#565c63', widthM(rd) * U));
+  [D_APPLY, D_SEARCH].forEach((d) => stroke(d, '#565c63', 5.4 * U));
+  const roadName = (m, deg, txt) => { const [x, y] = W(m); S('text', { x, y, transform: `rotate(${deg} ${x} ${y})`, 'text-anchor': 'middle', 'font-size': 30, 'letter-spacing': 6, fill: 'rgba(255,255,255,.62)' }, roads).textContent = txt; };
+  roadName([30, -145], 6.7, '愛國西路'); roadName([-124.6, 20], -84.5, '重慶南路一段'); roadName([125.2, 0], -88, '公園路');
 
-  // campus wall + gate
-  rect(deco, -4000, 3112, 4328, 16, '#b9836a', 3); rect(deco, 472, 3112, 4600, 16, '#b9836a', 3);
-  rect(deco, 318, 3100, 22, 40, '#8f5f4a', 4); rect(deco, 462, 3100, 22, 40, '#8f5f4a', 4);
+  B.walls.forEach((w) => stroke(poly(w), '#b9836a', 0.7 * U, walls));
 
-  const building = (x, y, w, h, roof, label, small) => {
-    rect(bld, x + 12, y + 16, w, h, 'rgba(30,50,40,.2)', 10);
-    rect(bld, x, y, w, h, roof, 10);
-    rect(bld, x + 10, y + 10, w - 20, h - 20, 'none', 6, { stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2 });
-    if (label) { const t = S('text', { x: x + w / 2, y: y + h / 2 + 8, 'text-anchor': 'middle', 'font-size': small ? 18 : 24, fill: 'rgba(20,30,26,.7)' }, bld); t.textContent = label; }
-  };
-  building(498, 3142, 78, 74, '#f0d9a8', '警衛室', true);
-  building(110, 2030, 200, 240, '#d9c7b8', '行政大樓');
-  building(520, 1590, 260, 230, '#b7cbdc', '體育館');
-  building(100, 1170, 200, 230, '#e3d3a4', '圖書館');
-  building(850, 2010, 190, 190, '#c8d6c0', '事務組');
-  building(60, 420, 250, 200, '#d6c4d4', '');
-  // city blocks outside the wall
-  const r = rng(7);
-  const tones = ['#d5d0c8', '#c9cdd2', '#dccfc0', '#cfd4cb', '#d9d2d9'];
-  for (const [y0, y1] of [[3190, 3600], [3800, 4500]]) for (const side of [-1, 1]) {
-    let x = side < 0 ? 300 : 500;
-    for (let i = 0; i < 9; i++) {
-      const w = 130 + r() * 150, h = (y1 - y0 - 40) * (0.6 + r() * 0.4), yy = y0 + 20 + r() * (y1 - y0 - 40 - h);
-      const xx = side < 0 ? x - w : x;
-      if (!(xx < 590 && xx + w > 480 && yy < 3230)) building(xx, yy, w, h, tones[Math.floor(r() * tones.length)], '');
-      x += side * (w + 26);
-    }
-  }
+  // buildings: campus ones are named and tinted, the surrounding city stays quiet
+  const tones = ['#d3cec6', '#c9cdd2', '#d8cdc0', '#ccd1c9', '#d5cfd6'], campusTones = ['#d9c7b8', '#b7cbdc', '#e3d3a4', '#c8d6c0', '#d6c4d4', '#e0c3a6'];
+  let ci = 0;
+  const SHORT = { '臺北市立大學圖書館': '圖書館' };
+  B.buildings.forEach((b) => {
+    const d = poly(b.o) + 'Z', fill = b.campus ? campusTones[ci++ % campusTones.length] : tones[Math.floor(r() * tones.length)];
+    S('path', { d, fill: 'rgba(30,50,40,.2)', transform: 'translate(10 13)' }, bld);
+    S('path', { d, fill, stroke: 'rgba(255,255,255,.45)', 'stroke-width': 2 }, bld);
+  });
+  B.buildings.filter((b) => b.n).forEach((b) => { const [x, y] = W(b.c), small = ['警衛室', '集會台', '體育器材室', '地下學生餐廳'].includes(b.n); S('text', { x, y: y + 8, 'text-anchor': 'middle', 'font-size': small ? 15 : 24, fill: 'rgba(20,30,26,.72)' }, bld).textContent = SHORT[b.n] || b.n; });
 
-  // trees: keep clear of roads, buildings, lot and track
-  const keepOut = [[98, 2018, 224, 264], [508, 1578, 284, 254], [88, 1158, 224, 254], [838, 1998, 214, 214], [48, 408, 274, 224], [500, 500, 500, 360], [540, 1110, 340, 440], [480, 3120, 120, 110]];
-  const roadPts = [];
-  for (const k of ['apply', 'search']) for (let l = 0; l <= total[k]; l += 24) { const p = paths[k].getPointAtLength(l); roadPts.push([p.x, p.y]); }
-  const tree = (x, y, rad, tone) => {
-    S('circle', { cx: x + 7, cy: y + 10, r: rad, fill: 'rgba(30,60,35,.2)' }, trees);
-    S('circle', { cx: x, cy: y, r: rad, fill: tone }, trees);
-    S('circle', { cx: x - rad * .25, cy: y - rad * .28, r: rad * .55, fill: 'rgba(255,255,255,.16)' }, trees);
-  };
+  // trees: surveyed street-tree pits, OSM tree rows (one every 7 m) and single trees
   const greens = ['#6fae6b', '#5d9d63', '#83bb72', '#4f8f5c'];
-  let placed = 0;
-  for (let i = 0; i < 1400 && placed < 190; i++) {
-    const x = -1500 + r() * 3900, y = 240 + r() * 2820, rad = 20 + r() * 20;
-    if (keepOut.some(([a, b, w, h]) => x > a - rad && x < a + w + rad && y > b - rad && y < b + h + rad)) continue;
-    if (roadPts.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < (78 + rad) ** 2)) continue;
-    tree(x, y, rad, greens[Math.floor(r() * greens.length)]); placed++;
-  }
-  for (let x = -1400; x <= 2400; x += 150) if (Math.abs(x - 400) > 120) { tree(x, 3612, 18, '#6fae6b'); tree(x + 60, 3788, 18, '#5d9d63'); }
-
-  // parked cars in the lot
-  const parked = (x, y, c) => { rect(deco, x - 20, y - 38, 44, 84, 'rgba(0,0,0,.22)', 12); rect(deco, x - 22, y - 42, 44, 84, c, 12); rect(deco, x - 17, y - 24, 34, 18, 'rgba(20,30,40,.55)', 5); rect(deco, x - 16, y + 16, 32, 12, 'rgba(20,30,40,.45)', 4); };
-  parked(630, 630, '#6d8fb3'); parked(840, 630, '#f2f0ea'); parked(910, 632, '#7d7f86');
+  const tree = ([x, y], rad) => { S('circle', { cx: x + 5, cy: y + 7, r: rad, fill: 'rgba(30,60,35,.2)' }, trees); S('circle', { cx: x, cy: y, r: rad, fill: greens[Math.floor(r() * greens.length)] }, trees); };
+  B.trees.forEach((t) => tree(W(t), (2.2 + r() * 1.2) * U));
+  B.treeRows.forEach((row) => { for (let i = 1; i < row.length; i++) { const a = row[i - 1], b = row[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7)); for (let k = 0; k < n; k++) tree(W([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]), (2.4 + r() * 1.2) * U); } });
 
   // signs
-  const sign = (x, y, txt, w = 120) => {
+  const sign = (m, txt, w = 120) => {
+    const [x, y] = W(m);
     rect(signs, x - w / 2 + 3, y - 15, w, 36, 'rgba(0,0,0,.2)', 8);
     rect(signs, x - w / 2, y - 19, w, 36, '#0f5c4d', 8);
     S('text', { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 18, fill: '#fff' }, signs).textContent = txt;
   };
-  sign(250, 3075, '臺北市立大學', 150);
-  sign(255, 2560, '↑ 停車場', 120);
-  sign(560, 2500, '事務組 →', 120);
-  sign(600, 3080, '臨停請登記', 124);
+  sign([-33, -95.5], '大門 · 愛國西路1號', 190);
+  sign([-3.5, -42.2], '停車場入口 →', 150);
+  B.points.filter((p) => p.k === 'parking_entrance').forEach((p) => { const [x, y] = W(p.p); S('circle', { cx: x, cy: y, r: 20, fill: '#1f5fa8', stroke: '#fff', 'stroke-width': 3 }, signs); S('text', { x, y: y + 9, 'text-anchor': 'middle', 'font-size': 26, fill: '#fff' }, signs).textContent = 'P'; });
 
-  // barrier (pivot on the booth side); drawn closed, rotated open by draw()
+  // barrier across the in-lane (pivot on the east side); drawn closed, rotated open by draw()
   barrierEl = g(signs);
-  rect(barrierEl, 334, 3115, 136, 10, '#fff', 5, { stroke: '#b3261e', 'stroke-width': 2 });
-  for (let i = 0; i < 4; i++) rect(barrierEl, 346 + i * 32, 3115, 14, 10, '#d93a2b');
-  S('circle', { cx: 468, cy: 3120, r: 11, fill: '#3b4046' }, signs);
+  const [bx, by] = BARRIER;
+  rect(barrierEl, bx - 80, by - 4, 82, 8, '#fff', 4, { stroke: '#b3261e', 'stroke-width': 2 });
+  for (let i = 0; i < 3; i++) rect(barrierEl, bx - 72 + i * 26, by - 4, 12, 8, '#d93a2b');
+  S('circle', { cx: bx, cy: by, r: 8, fill: '#3b4046' }, signs);
 
-  // the visitor's car, drawn nose-up around the origin
+  // the visitor's car, drawn nose-up around the origin (scaled to about 5 m long in draw())
   carEl = g(world);
   const body = g(carEl);
   rect(body, -19, -37, 44, 84, 'rgba(0,0,0,.25)', 13);
@@ -357,11 +341,11 @@ const SECTIONS = {
   hero: { len: STN.hero, name: '起點', html: () => `
     <p class="eyebrow">總務處事務組 · 概念驗證</p>
     <h1>把車開進校園，<br>順路把申請填完。</h1>
-    <p>整個流程只有一頁：往下捲動前進，停下來的地方打字填寫。登入、選擇服務、填表、送出，車子會跟著你的進度開到停車格。</p>
+    <p>整個流程只有一頁：往下捲動前進，停下來的地方打字填寫。車子沿博愛校區的實際車道走：愛國西路 → 大門 → 行政大樓前 → 公誠樓旁的停車場入口。</p>
     <span class="cue"><i></i>往下捲動開始</span>` },
 
   login: { len: STN.login, name: '登入', blocked: '登入後柵欄才會升起', html: () => `
-    <p class="eyebrow">01 · 校門警衛室</p>
+    <p class="eyebrow">01 · 博愛校區大門</p>
     <h2>先登入，柵欄才會升起</h2>
     <p class="note warn">展示用登入：任何帳號密碼皆可通過，資料不會送出。請勿輸入真實密碼。</p>
     <label class="field"><span class="lab">帳號</span><input id="f-account" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="單位帳號或員工編號"><span class="err"></span></label>
@@ -370,25 +354,25 @@ const SECTIONS = {
     <p class="okline" id="login-ok" hidden></p>` },
 
   choose: { len: STN.choose, name: '選擇服務', blocked: '選一項服務就能繼續', html: () => `
-    <p class="eyebrow">02 · 校內岔路</p>
+    <p class="eyebrow">02 · 行政大樓前岔路</p>
     <h2>今天要辦什麼？</h2>
     <p>點選，或直接按鍵盤 1／2。</p>
     <div class="opts">
-      <button class="opt" id="btn-apply" type="button" data-mode="apply" aria-pressed="false"><kbd>1</kbd><span><strong>申請臨時停車</strong><small>為活動貴賓的車輛提出申請，往停車場</small></span></button>
-      <button class="opt" id="btn-search" type="button" data-mode="search" aria-pressed="false"><kbd>2</kbd><span><strong>查詢申請進度</strong><small>用申請編號或車號查簽核狀態，往事務組</small></span></button>
+      <button class="opt" id="btn-apply" type="button" data-mode="apply" aria-pressed="false"><kbd>1</kbd><span><strong>申請臨時停車</strong><small>為活動貴賓的車輛提出申請，右轉往停車場入口</small></span></button>
+      <button class="opt" id="btn-search" type="button" data-mode="search" aria-pressed="false"><kbd>2</kbd><span><strong>查詢申請進度</strong><small>用申請編號或車號查簽核狀態，左轉停在行政大樓前</small></span></button>
     </div>` },
 
   unit: { len: STN.unit, name: '申請單位', blocked: '填完這一步就能繼續前進', next: 'event', html: () => `
-    <p class="eyebrow">03 · 行政大樓</p>
+    <p class="eyebrow">03 · 行政大樓前</p>
     <h2>誰提出申請？</h2>
     ${field('unit', '申請單位', { placeholder: '例：體育學系' })}
     ${field('applicant', '申請人', { autocomplete: 'off' })}
     ${field('email', 'Email', { type: 'email', inputmode: 'email', placeholder: 'name@utaipei.edu.tw', autocapitalize: 'none' })}` },
 
   event: { len: STN.event, name: '活動資訊', blocked: '填完這一步就能繼續前進', next: 'guests', html: () => `
-    <p class="eyebrow">04 · 體育館旁</p>
+    <p class="eyebrow">04 · 中正堂北側</p>
     <h2>哪一場活動？</h2>
-    <div class="field" role="radiogroup" aria-labelledby="lab-campus"><span class="lab" id="lab-campus">停車校區</span>
+    <div class="field" role="radiogroup" aria-labelledby="lab-campus"><span class="lab" id="lab-campus">停車校區 <span class="hint">（本版場景為博愛校區）</span></span>
       <div class="seg">
         <label><input type="radio" name="campus" id="campus-boai" value="博愛校區" ${state.form.campus === '博愛校區' ? 'checked' : ''}><span>博愛校區</span></label>
         <label><input type="radio" name="campus" id="campus-tianmu" value="天母校區" ${state.form.campus === '天母校區' ? 'checked' : ''}><span>天母校區</span></label>
@@ -397,14 +381,14 @@ const SECTIONS = {
     ${field('event', '活動名稱', {})}` },
 
   guests: { len: STN.guests, name: '貴賓名單', blocked: '每輛車的資料都填完就能繼續', next: 'confirm', html: () => `
-    <p class="eyebrow">05 · 操場邊</p>
+    <p class="eyebrow">05 · 公誠樓前</p>
     <h2>哪些車要進來？</h2>
     <p class="note">本校採車牌辨識系統，請務必確認車號正確。</p>
     <div id="guest-list"></div>
     <button class="btn ghost small" id="btn-add" type="button">＋ 再加一輛</button>` },
 
   confirm: { len: STN.confirm, name: '確認送出', blocked: '確認無誤後送出申請', html: () => `
-    <p class="eyebrow">06 · 停車場入口</p>
+    <p class="eyebrow">06 · 公誠樓東側</p>
     <h2>確認後送出</h2>
     <div id="summary"></div>
     <ol class="rules"><li>車輛請依規定路線及限速行駛，並停放於停車格內；違規者日後不再受理申請。</li><li>本校僅提供停車空間，不負車輛保管責任。</li></ol>
@@ -412,7 +396,7 @@ const SECTIONS = {
     <button class="btn" id="btn-submit" type="button" disabled>送出申請</button>` },
 
   done: { len: () => total.apply, name: '已送出', html: () => `
-    <p class="eyebrow">07 · 停車場</p>
+    <p class="eyebrow">07 · 停車場入口</p>
     <h2>申請已送出</h2>
     <p class="bigid plate" id="done-id">${esc(state.submitted.id)}</p>
     ${chainHTML(state.submitted.stage)}
@@ -420,7 +404,7 @@ const SECTIONS = {
     <div class="acts"><button class="btn small" id="btn-track" type="button">查詢這筆進度</button><button class="btn ghost small" id="btn-again" type="button">再申請一筆</button></div>` },
 
   search: { len: () => total.search, name: '查詢進度', html: () => `
-    <p class="eyebrow">03 · 事務組</p>
+    <p class="eyebrow">03 · 行政大樓前</p>
     <h2>查詢申請進度</h2>
     <label class="field"><span class="lab">申請編號或車號</span><input id="f-q" type="search" autocomplete="off" spellcheck="false" placeholder="例：UT-DEMO-001 或 ABC-1234" value="${esc(state.query)}"></label>
     <div id="results" aria-live="polite"></div>` },
@@ -606,7 +590,7 @@ let knots = [], cur = STN.hero, barrier = 0, raf = 0, view = { s: 1, fx: 0, fy: 
 const lenOf = (id) => typeof SECTIONS[id].len === 'function' ? SECTIONS[id].len() : SECTIONS[id].len;
 function layout() {
   const vh = innerHeight, vw = innerWidth, m = mobileMQ.matches, d = vh * 0.12;
-  view = m ? { s: vh / 1500, fx: vw / 2, fy: vh * 0.2 } : { s: vh / 1000, fx: Math.max(160, (vw - 440 - vw * 0.07) / 2), fy: vh * 0.58 };
+  view = m ? { s: vh / 1900, fx: vw / 2, fy: vh * 0.2 } : { s: vh / 1400, fx: Math.max(160, (vw - 440 - vw * 0.07) / 2), fy: vh * 0.58 };
   knots = [];
   // the page ends exactly where the last card sits at its resting position, so "end of page" = "car stopped at this station"
   const lastCard = flow.lastElementChild?.firstElementChild;
@@ -638,8 +622,8 @@ function draw() {
   const key = state.mode === 'search' ? 'search' : 'apply', path = paths[key], T = total[key], L = Math.min(cur, T);
   const p = path.getPointAtLength(L), a = path.getPointAtLength(Math.max(0, L - 10)), b = path.getPointAtLength(Math.min(T, L + 10));
   const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 90;
-  carEl.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${ang.toFixed(2)})`);
-  barrierEl.setAttribute('transform', `rotate(${(barrier * 86).toFixed(2)} 468 3120)`);
+  carEl.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${ang.toFixed(2)}) scale(.9)`);
+  barrierEl.setAttribute('transform', `rotate(${(barrier * 86).toFixed(2)} ${BARRIER[0]} ${BARRIER[1]})`);
   world.setAttribute('transform', `translate(${(view.fx - p.x * view.s).toFixed(2)} ${(view.fy - p.y * view.s).toFixed(2)}) scale(${view.s.toFixed(4)})`);
   $('#progress').style.transform = `scaleX(${(L / T).toFixed(4)})`;
 }

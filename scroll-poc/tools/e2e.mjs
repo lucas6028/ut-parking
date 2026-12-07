@@ -114,7 +114,7 @@ try {
   await enter(); await settle();
   check('event: Enter drives to the next step', near(await js(`__poc.cur`), P.STN.event) && (await js(`document.activeElement.name`)) === 'campus', String(await js(`__poc.cur`)));
 
-  await js(`document.getElementById('campus-tianmu').click()`);
+  await js(`document.getElementById('campus-boai').click()`);
   const today = await js(`(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()`);
   await setVal('#f-date', today); await setVal('#f-event', '系所評鑑訪視'); await js(`document.getElementById('f-date').dispatchEvent(new FocusEvent('focusout', { bubbles: true }))`);
   check('event: date inside 2 working days is refused', (await secs()).endsWith('event') && (await js(`document.querySelector('#f-date').closest('.field').querySelector('.err').textContent`)).includes('工作天'));
@@ -138,7 +138,7 @@ try {
 
   await bottom();
   check('confirm: car waits at lot entrance', near(await js(`__poc.cur`), P.STN.confirm), String(await js(`__poc.cur`)));
-  check('confirm: summary lists both plates', await js(`['ABC-1234', '1234-XY', '體育學系', '天母校區'].every(t => document.getElementById('summary').textContent.includes(t))`));
+  check('confirm: summary lists both plates', await js(`['ABC-1234', '1234-XY', '體育學系', '博愛校區'].every(t => document.getElementById('summary').textContent.includes(t))`));
   check('confirm: submit disabled until agreement', await js(`document.getElementById('btn-submit').disabled`));
   await js(`document.getElementById('f-agree').click()`);
   check('confirm: submit enabled after agreement', !(await js(`document.getElementById('btn-submit').disabled`)));
@@ -149,7 +149,7 @@ try {
   check('submit: record stored in this browser', await js(`JSON.parse(localStorage.getItem('utp-scroll-poc-v1'))[0].guests.length === 2`));
   check('submit: form is locked afterwards', await js(`document.getElementById('f-unit').disabled && document.getElementById('g-0-plate').disabled`));
   const xy = await carXY();
-  check('submit: car is parked in the slot', near(await js(`__poc.cur`), P.total.apply) && near(xy[0], 700, 3) && near(xy[1], 640, 3), xy.join(','));
+  check('submit: car is at the mapped parking entrance (stops at 108 m E, 60.5 m S of origin, 4.5 m short of it)', near(await js(`__poc.cur`), P.total.apply) && near(xy[0], 108 * 12, 3) && near(xy[1], 60.5 * 12, 3), xy.join(','));
   await shot('08-parked.jpg');
 
   await js(`document.getElementById('btn-track').click()`); await settle();
