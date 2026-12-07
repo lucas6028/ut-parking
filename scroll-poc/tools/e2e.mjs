@@ -39,7 +39,7 @@ async function js(expr) {
   return r.result?.result?.value;
 }
 async function until(expr, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await js(expr)) return true; await sleep(100); } return false; }
-const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); fs.writeFileSync(path.join(OUT, name), Buffer.from(r.result.data, 'base64')); };
+const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); if (!r.result) throw new Error('screenshot ' + name + ': ' + JSON.stringify(r.error)); fs.writeFileSync(path.join(OUT, name), Buffer.from(r.result.data, 'base64')); };
 const viewport = (w, h, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
 const load = async () => { await send('Page.navigate', { url: BASE }); await until(`document.readyState === 'complete' && !!window.__poc`); await sleep(300); };
 const type = (text) => send('Input.insertText', { text });
@@ -74,7 +74,7 @@ try {
   check('boot: only hero + login exist', (await secs()) === 'hero,login', await secs());
   check('boot: car at start', near(await js(`__poc.cur`), P.STN.hero));
   check('map: top view is the default', await js(`!__poc.pov.on && !document.body.classList.contains('pov') && document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
-  check('map: rendered base image loads and is placed on the map', await js(`(async () => { const el = document.querySelector('#world image'); if (!el) return false; const im = new Image(); im.src = el.getAttribute('href'); await im.decode(); return im.naturalWidth === BOAI_TOP.w && el.getBBox().width === (BOAI_TOP.ext.x1 - BOAI_TOP.ext.x0) * 12; })()`));
+  check('map: detailed vector map is drawn (windowed walls, lane lines, traffic, scale bar)', await js(`document.querySelectorAll('#world use').length > 300 && ['v-scooter', 'v-bus', 'v-taxi', 'v-scooter-p'].every((id) => document.querySelector('#world use[href="#' + id + '"]')) && document.querySelectorAll('#world path[stroke-dasharray]').length > 40 && document.querySelectorAll('#world path').length > 1500 && Math.abs(document.querySelector('#scalebar .bar').getBoundingClientRect().width - 20 * 12 * innerHeight / 1050) < 1.5`), await js(`[document.querySelectorAll('#world use').length, document.querySelectorAll('#world path').length, document.querySelectorAll('#world *').length].join('/')`));
   await shot('01-hero.jpg');
   await js(`document.getElementById('btn-view').click()`);
   check('pov: button switches to first-person and draws the scene', await js(`__poc.pov.on && document.body.classList.contains('pov') && __poc.pov.triangles > 5000 && document.getElementById('scene').getBoundingClientRect().width === 200`), String(await js(`__poc.pov.triangles`)));
@@ -91,6 +91,8 @@ try {
   await bottom();
   check('gate: cannot scroll past login (car stops at barrier)', near(await js(`__poc.cur`), P.STN.login), String(await js(`__poc.cur`)));
   check('gate: barrier closed, hint explains', (await js(`__poc.barrier`)) === 0 && (await js(`document.getElementById('pill').textContent`)).includes('登入'));
+  check('car: brake lights on while waiting at the barrier', await js(`document.getElementById('hero-car').classList.contains('braking') && getComputedStyle(document.querySelector('#hero-car .tail')).fill === 'rgb(255, 59, 43)'`));
+  check('car: right indicator on before the turn into the gate, front wheels steered', await js(`document.getElementById('hero-car').classList.contains('right') && /rotate\\((?!0\\.0\\))/.test(document.querySelector('#hero-car .fw').getAttribute('transform'))`), await js(`document.getElementById('hero-car').className.baseVal + ' ' + document.querySelector('#hero-car .fw').getAttribute('transform')`));
   await shot('02-login-locked.jpg');
 
   await js(`document.getElementById('btn-login').click()`);
@@ -106,6 +108,9 @@ try {
 
   await bottom();
   check('choose: car waits at the fork until a choice is made', near(await js(`__poc.cur`), P.STN.choose), String(await js(`__poc.cur`)));
+  await js(`scrollBy(0, -innerHeight * 0.9)`);
+  check('car: reversing lights when the page is scrolled back up', await until(`__poc.carMotion.reverse && document.getElementById('hero-car').classList.contains('reversing')`, 3000));
+  await bottom();
   await shot('04-choose.jpg');
   await js(`document.activeElement.blur()`);
   await key('1', 'Digit1', 49);
