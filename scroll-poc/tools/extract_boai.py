@@ -9,7 +9,7 @@ R = lambda pts: [[round(x, 1), round(y, 1)] for x, y in pts]
 near = lambda p, rx=340, ry=300: abs(p[0]) < rx and abs(p[1]) < ry
 
 out = {'origin': d['origin'], 'attribution': d['attribution'], 'ring': R(d['campusRings'][0])}
-out['buildings'] = [{'n': b['name'] if b.get('zone') == 'campus' else '', 'campus': b.get('zone') == 'campus', 'c': R([b['c']])[0], 'o': R(b['outer'])}
+out['buildings'] = [{'n': b['name'] if b.get('zone') == 'campus' else '', 'campus': b.get('zone') == 'campus', 'c': R([b['c']])[0], 'h': round(b.get('h') or 10, 1), 'o': R(b['outer'])}
                     for b in d['buildings'] if near(b['c'])]
 out['roads'] = [{'c': r['cls'], 's': r.get('service') or '', 'l': r.get('lanes'), 'n': r.get('name') or '', 'p': R(r['pts'])}
                 for r in d['roads'] if r['cls'] != 'elevator' and any(near(p) for p in r['pts'])]

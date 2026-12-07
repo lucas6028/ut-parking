@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>臨時停車申請 · 捲動式概念驗證 v2（博愛校區）</title>
+<title>臨時停車申請 · 捲動式概念驗證 v3（博愛校區・第一人稱）</title>
 <style>
   :root {
     --ink: #17231f; --muted: #5b6b65; --line: #cfd8d4; --brand: #0f5c4d; --brand-2: #0b4539;
@@ -20,6 +20,11 @@
   }
   #stage { position: fixed; inset: 0; z-index: 0; background: var(--grass); }
   #scene { width: 100%; height: 100%; display: block; }
+  #pov { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  body.pov #pov { display: block; }
+  body.pov #scene { position: absolute; left: 16px; bottom: 36px; width: 200px; height: 200px; border-radius: 18px; border: 3px solid #fff; background: #dfdbd0; box-shadow: 0 8px 24px rgba(20, 45, 35, .3); }
+  .viewbtn { height: 32px; padding: 0 12px; border-radius: 99px; border: 1.5px solid var(--brand); background: #fff; color: var(--brand); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .viewbtn:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
   #scene text { font-family: inherit; font-weight: 700; user-select: none; }
 
   .topbar {
@@ -131,6 +136,9 @@
     .topbar { padding: 0 12px; }
     .topbar .where { display: none; }
     .disclaimer { display: none; }
+    .tag { display: none; }
+    .viewbtn { margin-left: auto; }
+    body.pov #scene { left: auto; right: 10px; top: calc(var(--bar-h) + 10px); bottom: auto; width: 92px; height: 92px; border-radius: 14px; }
   }
   @media (prefers-reduced-motion: reduce) {
     .card { transition: none; opacity: 1; transform: none; }
@@ -139,10 +147,11 @@
 </style>
 </head>
 <body>
-<div id="stage" aria-hidden="true"><svg id="scene" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg></div>
+<div id="stage" aria-hidden="true"><canvas id="pov"></canvas><svg id="scene" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg></div>
 
 <header class="topbar">
-  <b>臺北市立大學 臨時停車申請</b><span class="tag">概念驗證 v2 · 博愛校區</span>
+  <b>臺北市立大學 臨時停車申請</b><span class="tag">概念驗證 v3 · 博愛校區</span>
+  <button class="viewbtn" id="btn-view" type="button" aria-pressed="false">切換第一人稱</button>
   <span class="where" id="where"></span>
   <div class="progress" id="progress"></div>
 </header>
@@ -150,8 +159,9 @@
 <main id="flow"></main>
 
 <div class="pill" id="pill" role="status" aria-live="polite" hidden></div>
-<div class="disclaimer">地圖資料 © OpenStreetMap contributors；柵欄位置為示意</div>
+<div class="disclaimer">地圖資料 © OpenStreetMap contributors；柵欄位置、立面與圍牆高度為示意</div>
 
+<script src="vendor/three.min.js"></script>
 <script src="boai-data.js"></script>
 <script>
 'use strict';
@@ -172,7 +182,7 @@ const W = ([x, y]) => [x * U, -y * U];
 // The route follows OSM's mapped driveways: 愛國西路 frontage road (one-way, westbound) → main gate in-lane →
 // junction in front of 行政大樓 → east driveway to the mapped parking entrance beside 公誠樓.
 const R_SHARED = [[78, -114.6], [-6, -104], [-15.5, -101.5], [-18, -91], [-16.2, -82], [-19, -76], [-18, -67], [-15, -48]];
-const R_APPLY = [[12, -51], [22, -53], [34, -54], [43, -55], [47, -56], [91, -61], [93, -62], [104, -63], [107, -62], [108, -60.5]];   // stops just short of the mapped parking entrance at (108, -56)
+const R_APPLY = [[12, -51], [22, -53], [34, -54], [43, -55], [47, -56], [91, -61], [93, -62], [104, -63], [107, -62.7], [108, -61.6], [108, -60.5]];   // stops just short of the mapped parking entrance at (108, -56)
 const R_SEARCH = [[-40, -45.1]];
 function roundedPath(ptsM, radM = 5) {
   const p = ptsM.map(W), r0 = radM * U; let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
@@ -203,6 +213,7 @@ const STN = { hero: lenAt('apply', [62, -112.6]), login: lenAt('apply', [-17.1, 
   unit: lenAt('apply', [10, -50.8]), event: lenAt('apply', [45, -55.6]), guests: lenAt('apply', [72, -58.8]), confirm: lenAt('apply', [97, -62.4]) };
 const FORK_LEN = lenAt('apply', [-16.2, -56]);   // both routes are identical up to here (just before the junction corner)
 let barrierEl, carEl;
+const TREES = [];                             // [x, y, crown radius] in metres, shared by the map and the first-person view
 const BARRIER = W([-14.6, -90.6]);               // barrier position is illustrative; OSM does not map it
 
 (function buildWorld() {
@@ -251,7 +262,7 @@ const BARRIER = W([-14.6, -90.6]);               // barrier position is illustra
 
   // trees: surveyed street-tree pits, OSM tree rows (one every 7 m) and single trees
   const greens = ['#6fae6b', '#5d9d63', '#83bb72', '#4f8f5c'];
-  const tree = ([x, y], rad) => { S('circle', { cx: x + 5, cy: y + 7, r: rad, fill: 'rgba(30,60,35,.2)' }, trees); S('circle', { cx: x, cy: y, r: rad, fill: greens[Math.floor(r() * greens.length)] }, trees); };
+  const tree = ([x, y], rad) => { TREES.push([x / U, -y / U, rad / U]); S('circle', { cx: x + 5, cy: y + 7, r: rad, fill: 'rgba(30,60,35,.2)' }, trees); S('circle', { cx: x, cy: y, r: rad, fill: greens[Math.floor(r() * greens.length)] }, trees); };
   B.trees.forEach((t) => tree(W(t), (2.2 + r() * 1.2) * U));
   B.treeRows.forEach((row) => { for (let i = 1; i < row.length; i++) { const a = row[i - 1], b = row[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7)); for (let k = 0; k < n; k++) tree(W([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]), (2.4 + r() * 1.2) * U); } });
 
@@ -591,6 +602,7 @@ const lenOf = (id) => typeof SECTIONS[id].len === 'function' ? SECTIONS[id].len(
 function layout() {
   const vh = innerHeight, vw = innerWidth, m = mobileMQ.matches, d = vh * 0.12;
   view = m ? { s: vh / 1900, fx: vw / 2, fy: vh * 0.2 } : { s: vh / 1400, fx: Math.max(160, (vw - 440 - vw * 0.07) / 2), fy: vh * 0.58 };
+  { const ms = m ? 92 : 200; miniView = { s: ms / (150 * U), fx: ms / 2, fy: ms / 2 }; povCenter = m ? [vw / 2, vh * 0.2] : [view.fx, vh * 0.5]; if (pov.on) povResize(); }
   knots = [];
   // the page ends exactly where the last card sits at its resting position, so "end of page" = "car stopped at this station"
   const lastCard = flow.lastElementChild?.firstElementChild;
@@ -622,9 +634,11 @@ function draw() {
   const key = state.mode === 'search' ? 'search' : 'apply', path = paths[key], T = total[key], L = Math.min(cur, T);
   const p = path.getPointAtLength(L), a = path.getPointAtLength(Math.max(0, L - 10)), b = path.getPointAtLength(Math.min(T, L + 10));
   const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI + 90;
-  carEl.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${ang.toFixed(2)}) scale(.9)`);
+  carEl.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${ang.toFixed(2)}) scale(${pov.on ? 3 : 0.9})`);
   barrierEl.setAttribute('transform', `rotate(${(barrier * 86).toFixed(2)} ${BARRIER[0]} ${BARRIER[1]})`);
-  world.setAttribute('transform', `translate(${(view.fx - p.x * view.s).toFixed(2)} ${(view.fy - p.y * view.s).toFixed(2)}) scale(${view.s.toFixed(4)})`);
+  const v = pov.on ? miniView : view;
+  world.setAttribute('transform', `translate(${(v.fx - p.x * v.s).toFixed(2)} ${(v.fy - p.y * v.s).toFixed(2)}) scale(${v.s.toFixed(4)})`);
+  if (pov.on) povRender(p, L, path, T);
   $('#progress').style.transform = `scaleX(${(L / T).toFixed(4)})`;
 }
 let lastT = 0;
@@ -656,11 +670,146 @@ addEventListener('resize', layout);
 mobileMQ.addEventListener('change', layout);
 if ('ResizeObserver' in window) new ResizeObserver(layout).observe(flow);
 
+/* ---------- first-person view (three.js) ----------
+   Same data and same route as the map: footprints are extruded to their heights, the camera sits at driver's eye height on
+   the route and looks a few metres ahead along it. The SVG map shrinks into a corner inset while this view is on. */
+const pov = { on: false, ready: false, failed: false, triangles: 0 };
+let miniView = { s: 0.1, fx: 100, fy: 100 }, povCenter = [0, 0];
+function povInit() {
+  const T = window.THREE; if (!T) throw new Error('three.js missing');
+  const renderer = new T.WebGLRenderer({ canvas: $('#pov'), antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const SKY = '#cfe6f5', scene = new T.Scene(); scene.background = new T.Color(SKY); scene.fog = new T.Fog(SKY, 140, 560);
+  const camera = new T.PerspectiveCamera(60, 1, 0.3, 900); scene.add(camera);
+  scene.add(new T.HemisphereLight(0xffffff, 0xb9b09a, 1.15));
+  const sun = new T.DirectionalLight(0xfff1d8, 1.7); sun.position.set(-120, 220, 160); scene.add(sun);
+  const r = rng(5);
+
+  // flat ground layers, painted back to front without depth so they can never flicker against each other
+  let order = -1000;
+  const flat = (geo, colour) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: colour, side: T.DoubleSide, depthTest: false, depthWrite: false })); m.renderOrder = order++; m.frustumCulled = false; scene.add(m); };
+  const shapeGeo = (outers, holes = []) => { const shapes = outers.map((o) => new T.Shape(o.map(([x, y]) => new T.Vector2(x, y)))); holes.forEach((h) => shapes[0].holes.push(new T.Path(h.map(([x, y]) => new T.Vector2(x, y))))); const g = new T.ShapeGeometry(shapes); g.rotateX(-Math.PI / 2); return g; };
+  const ribbonGeo = (lines) => {   // lines: [{ p: [[x, y], ...] metres, w: width }]
+    const pos = [];
+    for (const { p, w } of lines) {
+      const h = w / 2;
+      for (let i = 0; i < p.length; i++) {
+        const [x, y] = p[i];
+        for (let k = 0; k < 10; k++) { const a0 = k / 10 * Math.PI * 2, a1 = (k + 1) / 10 * Math.PI * 2; pos.push(x, 0, -y, x + Math.cos(a0) * h, 0, -(y + Math.sin(a0) * h), x + Math.cos(a1) * h, 0, -(y + Math.sin(a1) * h)); }
+        if (!i) continue;
+        const [px, py] = p[i - 1], len = Math.hypot(x - px, y - py) || 1, nx = -(y - py) / len * h, ny = (x - px) / len * h;
+        pos.push(px + nx, 0, -(py + ny), px - nx, 0, -(py - ny), x - nx, 0, -(y - ny), px + nx, 0, -(py + ny), x - nx, 0, -(y - ny), x + nx, 0, -(y + ny));
+      }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
+  };
+  flat(new T.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), '#dfdbd0');
+  flat(shapeGeo([B.ring]), '#f0ecdf');
+  const AREA = { grass: '#c3dcae', park: '#c3dcae', garden: '#bcd8a6', wood: '#a9cc94', parking: '#8f949b', motorcycle_parking: '#b9bcc1', swimming_pool: '#8fc7e8' };
+  const PITCH = { tennis: '#7fb7a4', basketball: '#d9a273', soccer: '#9ccf8a', multi: '#b7c98a' };
+  const safe = (fn) => { try { fn(); } catch { /* a malformed outline is skipped rather than breaking the view */ } };
+  B.areas.filter((a) => AREA[a.k]).forEach((a) => safe(() => flat(shapeGeo(a.o, a.h), AREA[a.k])));
+  B.areas.filter((a) => a.k === 'track').forEach((a) => safe(() => flat(shapeGeo(a.o, a.h), '#c9684d')));
+  B.areas.filter((a) => a.k === 'pitch').forEach((a) => safe(() => flat(shapeGeo(a.o, a.h), PITCH[a.s] || '#a8cf95')));
+  const WALK = new Set(['footway', 'path', 'steps', 'pedestrian', 'cycleway']);
+  const widthM = (rd) => rd.c === 'service' ? (rd.s ? 4.6 : 5.4) : rd.c === 'residential' ? 6 : (rd.l || 2) * 3.2;
+  const drive = B.roads.filter((rd) => !WALK.has(rd.c));
+  const routeLine = (key) => { const p = []; for (let l = 0; l <= total[key]; l += 6) { const q = paths[key].getPointAtLength(l); p.push([q.x / U, -q.y / U]); } return p; };
+  const route = [routeLine('apply'), routeLine('search')];
+  flat(ribbonGeo(B.roads.filter((rd) => WALK.has(rd.c)).map((rd) => ({ p: rd.p, w: 2.2 }))), '#f7f3e8');
+  flat(ribbonGeo([...drive.map((rd) => ({ p: rd.p, w: widthM(rd) + 1.2 })), ...route.map((p) => ({ p, w: 6.6 }))]), '#f1eee6');
+  flat(ribbonGeo([...drive.map((rd) => ({ p: rd.p, w: widthM(rd) })), ...route.map((p) => ({ p, w: 5.4 }))]), '#565c63');
+
+  // buildings: footprint extruded to its height; one repeating window tile, tinted per building
+  const tile = document.createElement('canvas'); tile.width = tile.height = 64;
+  { const c = tile.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#93a4b4'; c.fillRect(13, 14, 38, 30); c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, 60, 64, 4); }
+  const tex = new T.CanvasTexture(tile); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(1 / 3.4, 1 / 3.6); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+  const tones = ['#d3cec6', '#c9cdd2', '#d8cdc0', '#ccd1c9', '#d5cfd6'], campusTones = ['#d9c7b8', '#b7cbdc', '#e3d3a4', '#c8d6c0', '#d6c4d4', '#e0c3a6'];
+  const mats = {}, matFor = (c) => mats[c] || (mats[c] = [new T.MeshLambertMaterial({ color: new T.Color(c).multiplyScalar(0.93) }), new T.MeshLambertMaterial({ color: c, map: tex })]);
+  let ci = 0;
+  B.buildings.forEach((b) => safe(() => {
+    const colour = b.campus ? campusTones[ci++ % campusTones.length] : tones[Math.floor(r() * tones.length)];
+    const g = new T.ExtrudeGeometry(new T.Shape(b.o.map(([x, y]) => new T.Vector2(x, y))), { depth: b.h, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+    scene.add(new T.Mesh(g, matFor(colour)));
+  }));
+
+  // boundary walls (2.2 m, height assumed)
+  { const pos = []; B.walls.forEach((w) => { for (let i = 1; i < w.length; i++) { const [ax, ay] = w[i - 1], [bx, by] = w[i]; pos.push(ax, 0, -ay, bx, 0, -by, bx, 2.2, -by, ax, 0, -ay, bx, 2.2, -by, ax, 2.2, -ay); } });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); scene.add(new T.Mesh(g, new T.MeshLambertMaterial({ color: '#b9836a', side: T.DoubleSide }))); }
+
+  // trees (same positions as the map)
+  { const n = TREES.length, trunk = new T.InstancedMesh(new T.CylinderGeometry(0.16, 0.22, 3.4, 6), new T.MeshLambertMaterial({ color: '#7a5a3c' }), n);
+    const crown = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshLambertMaterial({ flatShading: true }), n);
+    const m4 = new T.Matrix4(), q = new T.Quaternion(), col = new T.Color(), greens = ['#6fae6b', '#5d9d63', '#83bb72', '#4f8f5c'];
+    TREES.forEach(([x, y, rad], i) => {
+      trunk.setMatrixAt(i, m4.makeTranslation(x, 1.7, -y));
+      crown.setMatrixAt(i, m4.compose(new T.Vector3(x, 3.2 + rad * 0.7, -y), q, new T.Vector3(rad, rad * 0.9, rad)));
+      crown.setColorAt(i, col.set(greens[Math.floor(r() * greens.length)]));
+    });
+    scene.add(trunk, crown); }
+
+  // floating name plates over campus buildings and the parking entrance
+  const plate = (txt, x, y, z, hM = 2.6, bg = '#0f5c4d') => {
+    const c = document.createElement('canvas'), k = c.getContext('2d'), font = '700 64px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+    k.font = font; c.width = Math.ceil(k.measureText(txt).width) + 72; c.height = 112;
+    k.fillStyle = bg; k.beginPath(); k.roundRect(0, 0, c.width, c.height, 28); k.fill();
+    k.font = font; k.fillStyle = '#fff'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(txt, c.width / 2, c.height / 2 + 4);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: t, fog: false })); s.scale.set(hM * c.width / c.height, hM, 1); s.position.set(x, z, -y); scene.add(s);
+  };
+  const SHORT = { '臺北市立大學圖書館': '圖書館' };
+  B.buildings.filter((b) => b.n && b.h > 4).forEach((b) => plate(SHORT[b.n] || b.n, b.c[0], b.c[1], b.h + 2.4));
+  plate('警衛室', -38.8, -79.8, 5, 1.5);
+  B.points.filter((p) => p.k === 'parking_entrance').forEach((p) => plate('P 停車場入口', p.p[0], p.p[1], 2.6, 0.42, '#1f5fa8'));
+  plate('臺北市立大學 博愛校區', -30, -90.5, 4.4, 1.6);
+
+  // barrier across the in-lane (position illustrative, as on the map); the arm lifts as `barrier` goes 0 → 1
+  const bx = BARRIER[0] / U, bz = BARRIER[1] / U;
+  const post = new T.Mesh(new T.BoxGeometry(0.35, 1.15, 0.35), new T.MeshLambertMaterial({ color: '#3b4046' })); post.position.set(bx, 0.575, bz); scene.add(post);
+  const arm = new T.Group(); arm.position.set(bx, 1.0, bz);
+  for (let i = 0; i < 6; i++) { const seg = new T.Mesh(new T.BoxGeometry(1.12, 0.14, 0.1), new T.MeshLambertMaterial({ color: i % 2 ? '#ffffff' : '#d93a2b' })); seg.position.x = -0.56 - i * 1.12; arm.add(seg); }
+  scene.add(arm);
+
+  // a strip of bonnet at the bottom of the view
+  const hood = new T.Mesh(new T.BoxGeometry(1.8, 0.1, 1.5), new T.MeshLambertMaterial({ color: '#e8553d' })); hood.position.set(0, -0.64, -0.75); camera.add(hood);
+
+  Object.assign(pov, { ready: true, renderer, scene, camera, arm, hood, T });
+}
+function povResize() {
+  const vw = innerWidth, vh = innerHeight, { renderer, camera } = pov;
+  renderer.setSize(vw, vh, false);
+  camera.fov = mobileMQ.matches ? 75 : 60; camera.aspect = vw / vh;
+  pov.hood.visible = !mobileMQ.matches;     // on a phone the view is a thin band above the card; a bonnet would fill everything below it
+  camera.setViewOffset(vw, vh, vw / 2 - povCenter[0], vh / 2 - povCenter[1], vw, vh);   // vanishing point sits in the part of the screen the card leaves free
+  camera.updateProjectionMatrix();
+}
+function povRender(p, L, path, T) {
+  const { camera, renderer, scene, arm } = pov;
+  const a = path.getPointAtLength(Math.max(0, L - 2 * U)), b = path.getPointAtLength(Math.min(T, L + 7 * U));
+  let dx = b.x - a.x, dz = b.y - a.y; const n = Math.hypot(dx, dz) || 1; dx /= n; dz /= n;
+  camera.position.set(p.x / U, 1.25, p.y / U);
+  camera.lookAt(p.x / U + dx * 10, 1.25 - 0.5, p.y / U + dz * 10);
+  arm.rotation.z = -barrier * 1.4;
+  renderer.render(scene, camera);
+  pov.triangles = renderer.info.render.triangles;
+}
+function setPov(on) {
+  if (on && !pov.ready && !pov.failed) { try { povInit(); } catch { pov.failed = true; } }
+  pov.on = on && pov.ready;
+  document.body.classList.toggle('pov', pov.on);
+  const btn = $('#btn-view');
+  btn.textContent = pov.failed ? '此裝置無法顯示 3D' : pov.on ? '切換俯視地圖' : '切換第一人稱';
+  btn.disabled = pov.failed; btn.setAttribute('aria-pressed', String(pov.on));
+  layout(); draw();
+}
+$('#btn-view').addEventListener('click', () => setPov(!pov.on));
+
 /* ---------- boot ---------- */
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 ensure('hero'); ensure('login');
 layout(); cur = targetLen(); draw();
-window.__poc = { state, get cur() { return cur; }, get target() { return targetLen(); }, get barrier() { return barrier; }, get pendingY() { return pendingY; }, total, STN, knots: () => knots, MIN_DATE };
+setPov(!reduceMotion);                        // first-person by default; people who ask for reduced motion start on the map
+window.__poc = { state, get cur() { return cur; }, get target() { return targetLen(); }, get barrier() { return barrier; }, get pendingY() { return pendingY; }, pov, total, STN, knots: () => knots, MIN_DATE };
 </script>
 </body>
 </html>

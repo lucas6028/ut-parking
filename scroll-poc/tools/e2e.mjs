@@ -13,7 +13,7 @@ const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const PORT = 9344;
 const prof = fs.mkdtempSync(path.join(process.env.TEMP || OUT, 'utp-e2e-'));
 const proc = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--window-size=1280,860',
-  '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+  '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [], problems = [];
 const check = (name, ok, info = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' — ' + info : ''}`); };
@@ -28,7 +28,7 @@ async function connect() {
     const d = JSON.parse(m.data);
     if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); return; }
     if (d.method === 'Runtime.exceptionThrown') problems.push('exception: ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
-    if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type)) problems.push(`console.${d.params.type}: ` + d.params.args.map((a) => a.value ?? a.description).join(' '));
+    if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type) && !String(d.params.args[0]?.value).includes('build/three.min.js" are deprecated')) problems.push(`console.${d.params.type}: ` + d.params.args.map((a) => a.value ?? a.description).join(' '));
     if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') problems.push('log: ' + d.params.entry.text);
   };
 }
@@ -73,7 +73,13 @@ try {
 
   check('boot: only hero + login exist', (await secs()) === 'hero,login', await secs());
   check('boot: car at start', near(await js(`__poc.cur`), P.STN.hero));
+  check('pov: first-person view is on by default and draws the scene', await js(`__poc.pov.on && document.body.classList.contains('pov') && __poc.pov.triangles > 5000`), String(await js(`__poc.pov.triangles`)));
+  check('pov: map becomes a corner inset', await js(`document.getElementById('scene').getBoundingClientRect().width === 200`));
   await shot('01-hero.jpg');
+  await js(`document.getElementById('btn-view').click()`);
+  check('pov: button switches back to the full map', await js(`!__poc.pov.on && !document.body.classList.contains('pov') && document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
+  await shot('01b-hero-map.jpg');
+  await js(`document.getElementById('btn-view').click()`);
 
   // scrubbing: car distance follows scroll monotonically
   const samples = [];
@@ -150,6 +156,9 @@ try {
   check('submit: form is locked afterwards', await js(`document.getElementById('f-unit').disabled && document.getElementById('g-0-plate').disabled`));
   const xy = await carXY();
   check('submit: car is at the mapped parking entrance (stops at 108 m E, 60.5 m S of origin, 4.5 m short of it)', near(await js(`__poc.cur`), P.total.apply) && near(xy[0], 108 * 12, 3) && near(xy[1], 60.5 * 12, 3), xy.join(','));
+  const cam = await js(`[__poc.pov.camera.position.x, __poc.pov.camera.position.y, __poc.pov.camera.position.z]`);
+  check('pov: camera sits at the car, at eye height', near(cam[0], 108, 0.3) && near(cam[1], 1.25, 0.01) && near(cam[2], 60.5, 0.3), cam.map((v) => v.toFixed(1)).join(','));
+  await sleep(600);
   await shot('08-parked.jpg');
 
   await js(`document.getElementById('btn-track').click()`); await settle();
