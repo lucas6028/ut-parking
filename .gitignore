@@ -5,3 +5,4 @@ __pycache__/
 campus3d/tools/cache/
 # screenshots written by the end-to-end scripts
 scroll-poc/shots/
+review-poc/shots/

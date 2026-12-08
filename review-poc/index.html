@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>臨時停車申請 · 審核端概念驗證（辦公桌）</title>
+<meta name="claude:search" content="臺北市立大學臨時停車申請的審核端概念驗證，課程作品，非學校官方系統。畫面是一張插畫風格的辦公桌：點左邊文件堆拿起最上面的申請表，檢查車號與日期後蓋章核准或退回，文件移到右邊已處理匣；可切換單位主管與事務組兩種身分。Reviewer desk prototype for a campus temporary parking permit approval workflow, with demo data only.">
+<style>
+  :root {
+    --ink: #17231f; --muted: #5b6b65; --line: #cfd8d4; --brand: #0f5c4d; --brand-2: #0b4539;
+    --accent: #e8553d; --paper: rgba(255, 255, 255, .95); --bad: #b3261e; --ok: #1b7a4a; --warn: #8a5a00;
+    --wall: #e8eee2; --desk: #e2c9a0; --sheet: #fffdf7; --bar-h: 52px;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; color: var(--ink); background: var(--wall); overflow: hidden;
+    font: 16px/1.6 "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  }
+  #stage { position: fixed; inset: 0; z-index: 0; background: var(--wall); }
+  #scene { width: 100%; height: 100%; display: block; }
+  #scene text { font-family: inherit; font-weight: 700; user-select: none; }
+  .hot { cursor: pointer; outline: none; }
+  .hot .sheets { transition: transform .18s ease; }
+  .hot:hover .sheets, .hot:focus-visible .sheets { transform: translateY(-6px); }
+  .hot .ring { opacity: 0; transition: opacity .15s; }
+  .hot:hover .ring { opacity: .45; }
+  .hot:focus-visible .ring { opacity: 1; }
+  .hot.empty { cursor: default; }
+  .hot.empty:hover .ring { opacity: 0; }
+  .steam { animation: steam 4s ease-in-out infinite; }
+  .steam.b { animation-delay: -2s; }
+  @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .55; } 100% { opacity: 0; transform: translateY(-16px); } }
+  .caret { animation: caret 1.1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+
+  .topbar {
+    position: fixed; inset: 0 0 auto 0; height: var(--bar-h); z-index: 5; display: flex; align-items: center; gap: 12px;
+    padding: 0 20px; background: rgba(255, 255, 255, .94); border-bottom: 1px solid rgba(0, 0, 0, .08);
+  }
+  .topbar b { font-size: 15px; letter-spacing: .02em; white-space: nowrap; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #fff1d6; color: #7a4b00; white-space: nowrap; }
+  .tag.ok { background: #e1f2e8; color: #14603a; }
+  .tag.bad { background: #fde7e4; color: #8f1d16; }
+  .roles { margin-left: auto; display: flex; padding: 3px; border-radius: 99px; background: #eef2f0; }
+  .roles button { height: 30px; padding: 0 14px; border: 0; border-radius: 99px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .roles button[aria-pressed=true] { background: var(--brand); color: #fff; }
+  .topbar a { font-size: 13px; color: var(--brand); font-weight: 700; white-space: nowrap; }
+
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid rgba(15, 92, 77, .45); outline-offset: 2px; }
+  .btn { width: 100%; height: 48px; border: 0; border-radius: 12px; background: var(--brand); color: #fff; font-weight: 700; font-size: 16px; }
+  .btn:hover { background: var(--brand-2); }
+  .btn:disabled { background: #a9b8b3; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--brand); border: 1.5px solid var(--brand); }
+  .btn.ghost:hover { background: #e4f1ec; }
+  .btn.ghost.danger { color: var(--bad); border-color: var(--bad); }
+  .btn.ghost.danger:hover { background: #fde7e4; }
+  .btn.ghost:disabled { background: transparent; color: #a9b8b3; border-color: #cfd8d4; }
+  .btn.small { width: auto; height: 38px; padding: 0 14px; font-size: 14px; }
+  .linkbtn { border: 0; background: none; color: var(--muted); font-size: 13px; padding: 6px 4px; text-decoration: underline; }
+  .card {
+    background: var(--paper); border-radius: 20px; padding: 24px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 18px 50px rgba(20, 45, 35, .22);
+  }
+  .eyebrow { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--brand); }
+  h1, h2, h3 { margin: 0 0 8px; line-height: 1.25; text-wrap: balance; }
+  h1 { font-size: 26px; }
+  h2 { font-size: 21px; }
+  .card p { margin: 0 0 14px; color: var(--muted); }
+  .review .card { background: #fff; }
+  .note { font-size: 13px; color: var(--muted); background: #f3f6f5; border-radius: 10px; padding: 8px 12px; margin: 0 0 14px; }
+  .plate { font-family: ui-monospace, Consolas, monospace; font-weight: 700; letter-spacing: .08em; }
+
+  .intro { position: fixed; z-index: 2; top: calc(var(--bar-h) + 22px); right: 4vw; width: 340px; }
+  .intro p { font-size: 15px; }
+  .intro p:last-child, .intro .btn { margin-bottom: 0; }
+
+  .pill {
+    position: fixed; left: 50%; bottom: 18px; z-index: 3; transform: translateX(-50%); padding: 8px 16px; border-radius: 99px; max-width: calc(100vw - 24px);
+    background: rgba(23, 35, 31, .86); color: #fff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0;
+  }
+  .disclaimer { position: fixed; left: 10px; bottom: 8px; z-index: 3; font-size: 11px; color: rgba(23, 35, 31, .8); background: rgba(255, 255, 255, .82); padding: 2px 8px; border-radius: 6px; }
+
+  /* ---------- the document in hand ---------- */
+  .review {
+    position: fixed; inset: var(--bar-h) 0 0 0; z-index: 4; overflow: auto; display: flex; justify-content: center; align-items: flex-start; gap: 24px;
+    padding: 28px 20px 70px; background: rgba(23, 35, 31, .38); transition: background .3s;
+  }
+  .review[hidden] { display: none; }
+  .review.moving { background: rgba(23, 35, 31, 0); overflow: hidden; }
+  .review.moving .panel { opacity: 0; }
+  .sheet {
+    position: relative; flex: none; width: min(640px, 100%); background: var(--sheet); border-radius: 3px; padding: 30px 36px 26px;
+    box-shadow: 0 30px 70px rgba(20, 45, 35, .38); font-size: 15px; line-height: 1.5; transform-origin: 50% 50%;
+  }
+  .sheet:focus { outline: none; }
+  .sheet header { text-align: center; margin-bottom: 14px; }
+  .sheet header h2 { font-size: 21px; letter-spacing: .12em; margin: 0; }
+  .sheet .docno { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+  .sheet table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+  .sheet th, .sheet td { border: 1.5px solid var(--ink); padding: 6px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  .sheet th { background: #f3f1e8; font-weight: 700; white-space: nowrap; }
+  .sheet table.form th { width: 88px; }
+  .sheet h3 { font-size: 15px; margin: 0 0 6px; }
+  .sheet h3 small { font-weight: 400; color: var(--muted); }
+  .sheet td.flag { background: #fff3d6; box-shadow: inset 0 -3px 0 #e0a100; }
+  .sheet td .plate { font-size: 17px; }
+  .signs { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--ink); margin-bottom: 12px; }
+  .signs > div { min-height: 118px; padding: 6px 10px 10px; border-left: 1.5px solid var(--ink); position: relative; font-size: 13px; }
+  .signs > div:first-child { border-left: 0; }
+  .signs strong { display: block; font-size: 13px; margin-bottom: 4px; }
+  .signs .wait { color: #9aa6a1; }
+  .signs .now { outline: 2.5px dashed #e0a100; outline-offset: -5px; }
+  .sheet ol.rules { margin: 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
+  .seal {
+    display: inline-grid; place-items: center; align-content: center; width: 84px; height: 84px; margin: 2px 0 0 6px; border: 3px solid var(--accent); border-radius: 50%;
+    color: var(--accent); transform: rotate(-9deg); text-align: center; line-height: 1.15; box-shadow: inset 0 0 0 2px var(--sheet), inset 0 0 0 3.5px var(--accent); opacity: .92;
+  }
+  .seal b { font-size: 18px; letter-spacing: .06em; }
+  .seal small { font-size: 10.5px; font-weight: 700; }
+  .seal.returned { position: absolute; right: 26px; top: 58px; width: auto; height: auto; padding: 4px 16px; border-radius: 6px; border-color: var(--bad); color: var(--bad); box-shadow: none; transform: rotate(8deg); background: rgba(255, 253, 247, .8); }
+  .seal.returned b { font-size: 26px; letter-spacing: .3em; margin-right: -.3em; }
+  .seal.thump { animation: thump .42s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .seal.returned.thump { animation-name: thump-r; }
+  @keyframes thump { 0% { opacity: 0; transform: rotate(-9deg) scale(2.6); } 55% { opacity: 1; transform: rotate(-9deg) scale(.94); } 100% { opacity: .92; transform: rotate(-9deg) scale(1); } }
+  @keyframes thump-r { 0% { opacity: 0; transform: rotate(8deg) scale(2.6); } 55% { opacity: 1; transform: rotate(8deg) scale(.94); } 100% { opacity: 1; transform: rotate(8deg) scale(1); } }
+
+  .panel { flex: none; width: 340px; position: sticky; top: 0; transition: opacity .2s; }
+  .checks { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+  .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+  .checks li::before { content: "✓"; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e1f2e8; color: var(--ok); font-weight: 700; font-size: 13px; }
+  .checks li.bad { color: var(--warn); font-weight: 700; }
+  .checks li.bad::before { content: "!"; background: #ffe6b0; color: #6b4300; }
+  .fine { font-size: 12.5px; color: var(--muted); margin: 0 0 14px !important; }
+  .field { display: block; margin: 0 0 8px; }
+  .lab { display: block; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .hint { font-weight: 400; color: var(--muted); }
+  textarea {
+    width: 100%; padding: 8px 12px; font: inherit; color: inherit; background: #fff; resize: vertical; min-height: 76px;
+    border: 1.5px solid var(--line); border-radius: 10px; outline: none; transition: border-color .15s, box-shadow .15s; display: block;
+  }
+  textarea:focus-visible { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(15, 92, 77, .2); }
+  textarea[aria-invalid=true] { border-color: var(--bad); }
+  .err { display: block; font-size: 13px; color: var(--bad); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+  .chips button { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 3px 10px; font-size: 12.5px; color: var(--ink); text-align: left; }
+  .chips button:hover { border-color: var(--brand); }
+  .acts2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .panel .linkbtn { display: block; margin: 8px auto 0; }
+
+  .list { width: min(560px, 100%); }
+  .rec { border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 10px; background: #fff; }
+  .rec h3 { font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; }
+  .rec .meta { font-size: 14px; color: var(--muted); margin: 0 0 8px; }
+  .rec .meta:last-child { margin-bottom: 0; }
+  .listfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+
+  @media (max-width: 1020px) {
+    .review { flex-direction: column; justify-content: flex-start; align-items: center; padding: 14px 10px 40px; gap: 14px; }
+    .panel { position: static; width: min(640px, 100%); }
+  }
+  @media (max-width: 820px) {
+    .topbar { padding: 0 12px; gap: 8px; }
+    .topbar b span, .topbar .tag, .topbar a, .disclaimer { display: none; }
+    .pill { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }   /* the intro card says the same thing; keep it for screen readers only */
+    .intro { left: 12px; right: 12px; width: auto; top: calc(var(--bar-h) + 12px); padding: 16px 18px; border-radius: 18px; }
+    .intro h1 { font-size: 21px; }
+    .intro p { font-size: 14px; margin-bottom: 10px; }
+    .sheet { padding: 20px 14px 18px; font-size: 14px; }
+    .sheet header h2 { font-size: 17px; letter-spacing: .04em; }
+    .sheet th, .sheet td { padding: 5px 6px; }
+    .sheet table.form th { width: 70px; }
+    .sheet table.form, .sheet table.form tbody, .sheet table.form tr { display: block; }
+    .sheet table.form tr { display: grid; grid-template-columns: 70px 1fr; }
+    .sheet table.form th, .sheet table.form td { margin: 0 -1.5px -1.5px 0; }
+    .sheet table.form th { width: auto; }
+    .sheet table.form td[colspan] { grid-column: 2; }
+    .signs > div { padding: 6px; min-height: 112px; }
+    .seal { width: 74px; height: 74px; margin-left: 0; }
+    .seal b { font-size: 16px; }
+    .seal.returned { right: 10px; top: 44px; }
+    .card { padding: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .steam, .caret, .seal.thump { animation: none; }
+    .steam { opacity: .4; }
+    .hot .sheets, .review, .panel { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"><svg id="scene" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="辦公桌：左邊是待審文件，右邊是已處理文件"><g id="world"></g></svg></div>
+
+<header class="topbar" id="topbar">
+  <b>臺北市立大學 臨時停車申請<span> · 審核端</span></b><span class="tag">概念驗證 · 非學校官方系統</span>
+  <div class="roles" role="group" aria-label="審核身分">
+    <button type="button" data-role="head" aria-pressed="false">單位主管</button>
+    <button type="button" data-role="office" aria-pressed="false">事務組</button>
+  </div>
+  <a href="../scroll-poc/index.html">申請端 →</a>
+</header>
+
+<section class="card intro" id="intro" aria-live="polite"></section>
+<p class="pill" id="pill" role="status"></p>
+<div class="disclaimer">課程作品 · 紀錄只存在這個瀏覽器 · 姓名、車號皆為示範資料</div>
+
+<div class="review" id="review" hidden role="dialog" aria-modal="true" aria-labelledby="paper-title">
+  <article class="sheet" id="sheet" tabindex="-1"></article>
+  <aside class="card panel" id="panel"></aside>
+</div>
+<div class="review" id="outbox" hidden role="dialog" aria-modal="true" aria-labelledby="out-title">
+  <section class="card list" id="outlist"></section>
+</div>
+
+<script>
+'use strict';
+/* ============================================================================================
+   Reviewer's desk — proof of concept for the approval side of the parking application.
+   The scene is one illustrated SVG seen from the reviewer's chair. Applications waiting for this
+   reviewer are a stack of paper in the left tray; clicking it brings the top sheet up as a DOM
+   form (official layout), where it is stamped or returned and then slides into the right tray.
+   Records are shared with the applicant page (../scroll-poc/index.html) through localStorage.
+   ============================================================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mobileMQ = matchMedia('(max-width: 820px)');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ---------- dates ---------- */
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const roc = (d) => `${d.getFullYear() - 1911}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;                // the official form dates itself this way
+const stamp = (iso) => { const d = new Date(iso); return `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const isWeekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+function addWorkdays(from, n) { const d = day0(from); const s = Math.sign(n); n = Math.abs(n); while (n > 0) { d.setDate(d.getDate() + s); if (!isWeekend(d)) n--; } return d; }
+// working days between filing and the event, counted the way the applicant page does: a request filed on a
+// weekend counts from the next working day, and the event day itself counts
+function leadDays(createdAt, date) {
+  let f = day0(new Date(createdAt)); if (isWeekend(f)) f = addWorkdays(f, 1);
+  const [y, m, d] = String(date).split('-').map(Number), e = new Date(y, m - 1, d);
+  if (!(e > f)) return 0;
+  let n = 0; for (const c = new Date(f); c < e;) { c.setDate(c.getDate() + 1); if (!isWeekend(c)) n++; }
+  return n;
+}
+const normPlate = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const plateOK = (v) => { const p = normPlate(v); return p.length >= 5 && p.length <= 7 && /\d/.test(p); };   // same rule as the applicant page
+
+/* ---------- records ---------- */
+const STORE = 'utp-scroll-poc-v1';            // written by the applicant page when an application is sent
+const RSTORE = 'utp-review-poc-v1';           // this page: decisions, deferred order, last role
+const ROLES = {
+  head: { name: '申請單位主管', short: '單位主管', stage: 1, ask: '核章並送事務組？', btn: '核章，送事務組', seal: '核章', did: '已核章，送事務組', todo: '待核章' },
+  office: { name: '事務組承辦人', short: '事務組', stage: 2, ask: '完成車牌系統建檔？', btn: '完成車牌建檔', seal: '已建檔', did: '已完成車牌建檔', todo: '待建檔' },
+};
+const now = new Date();
+const ago = (h) => new Date(now.getTime() - h * 36e5).toISOString();
+const headOK = (h) => [{ role: 'head', action: 'approve', at: ago(h), note: '', prev: 1, seed: true }];
+// Demo applications. Three wait for 事務組 (one clean, two with something a reviewer should catch), two wait for a unit head.
+const SEEDS = [
+  { id: 'UT-DEMO-101', unit: '體育學系', applicant: '示範申請人甲', email: 'demo-a@example.edu', campus: '天母校區', date: ymd(addWorkdays(now, 4)), event: '系所評鑑訪視', createdAt: ago(50), stage: 2, log: headOK(30),
+    guests: [{ plate: 'ABC-1234', name: '示範委員一', phone: '0900-000-001', from: '09:00', to: '12:30' }, { plate: 'XYZ-5678', name: '示範委員二', phone: '0900-000-002', from: '09:00', to: '12:30' }, { plate: 'TPE-0001', name: '示範委員三', phone: '0900-000-003', from: '08:40', to: '12:30' }] },
+  { id: 'UT-DEMO-102', unit: '音樂學系', applicant: '示範申請人乙', email: 'demo-b@example.edu', campus: '博愛校區', date: ymd(addWorkdays(now, 3)), event: '碩士班學位考試', createdAt: ago(28), stage: 2, log: headOK(20),
+    guests: [{ plate: 'KLM-2468', name: '示範口試委員一', phone: '0900-000-004', from: '13:30', to: '17:00' }, { plate: 'AB-12', name: '示範口試委員二', phone: '0900-000-005', from: '13:30', to: '17:00' }, { plate: 'KLM-2468', name: '示範口試委員三', phone: '0900-000-006', from: '14:00', to: '13:00' }] },
+  { id: 'UT-DEMO-103', unit: '教育學系', applicant: '示範申請人丙', email: 'demo-c@example.edu', campus: '博愛校區', date: ymd(addWorkdays(now, 1)), event: '專題演講', createdAt: ago(0), stage: 2, log: headOK(0),
+    guests: [{ plate: 'RST-1357', name: '示範講者', phone: '0900-000-007', from: '10:00', to: '12:00' }] },
+  { id: 'UT-DEMO-104', unit: '學生事務處', applicant: '示範申請人丁', email: 'demo-d@example.edu', campus: '博愛校區', date: ymd(addWorkdays(now, 5)), event: '校園徵才說明會', createdAt: ago(8), stage: 1, log: [],
+    guests: [{ plate: 'DEF-3690', name: '示範廠商代表一', phone: '0900-000-008', from: '12:30', to: '16:30' }, { plate: 'GHJ-4812', name: '示範廠商代表二', phone: '0900-000-009', from: '12:30', to: '16:30' }] },
+  { id: 'UT-DEMO-105', unit: '運動科學研究所', applicant: '示範申請人戊', email: 'demo-e@example.edu', campus: '天母校區', date: ymd(addWorkdays(now, 6)), event: '國際研討會', createdAt: ago(3), stage: 1, log: [],
+    guests: [{ plate: 'NPQ-7531', name: '示範與會學者', phone: '0900-000-010', from: '08:30', to: '17:30' }] },
+].map((r) => ({ ...r, demo: true }));
+
+const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable: this visit only */ } };
+let rstate = { over: {}, later: [], role: 'office', ...loadJSON(RSTORE, {}) };
+if (!ROLES[rstate.role]) rstate.role = 'office';
+const sent = () => { const a = loadJSON(STORE, []); return (Array.isArray(a) ? a : []).filter((r) => r && r.id && Array.isArray(r.guests) && r.createdAt); };
+function records() {
+  return [...sent(), ...SEEDS].map((r) => ({ ...r, stage: Number(r.stage) || 1, returned: null, log: r.log || [], ...(rstate.over[r.id] || {}) }));
+}
+function queue(role = rstate.role) {
+  const q = records().filter((r) => !r.returned && r.stage === ROLES[role].stage).sort((a, b) => a.createdAt < b.createdAt ? -1 : 1);   // oldest on top
+  const later = (r) => rstate.later.indexOf(r.id);
+  return [...q.filter((r) => later(r) < 0), ...q.filter((r) => later(r) >= 0).sort((a, b) => later(a) - later(b))];
+}
+const lastBy = (r, role) => [...r.log].reverse().find((l) => l.role === role);
+function processed(role = rstate.role) {
+  return records().filter((r) => r.log.some((l) => l.role === role && !l.seed)).sort((a, b) => lastBy(a, role).at < lastBy(b, role).at ? 1 : -1);
+}
+const canUndo = (r, role = rstate.role) => { const l = r.log[r.log.length - 1]; return !!l && l.role === role && !l.seed; };
+function writeBack(rec) {
+  rstate.over[rec.id] = { stage: rec.stage, returned: rec.returned, log: rec.log };
+  rstate.later = rstate.later.filter((id) => id !== rec.id);
+  saveJSON(RSTORE, rstate);
+  const all = loadJSON(STORE, []);                       // keep the applicant page's progress query in step
+  const mine = Array.isArray(all) && all.find((r) => r && r.id === rec.id);
+  if (mine) { mine.stage = rec.stage; if (rec.returned) mine.returned = rec.returned; else delete mine.returned; saveJSON(STORE, all); }
+}
+function decide(rec, action, note) {
+  const role = rstate.role, at = new Date().toISOString();
+  rec.log = [...rec.log, { role, action, at, note, prev: rec.stage }];
+  if (action === 'approve') rec.stage += 1; else rec.returned = { role, reason: note, at };
+  writeBack(rec);
+}
+function undo(id) {
+  const rec = records().find((r) => r.id === id); if (!rec || !canUndo(rec)) return;
+  const l = rec.log[rec.log.length - 1];
+  rec.log = rec.log.slice(0, -1); rec.stage = l.prev; rec.returned = null;
+  writeBack(rec);
+}
+
+/* ---------- what the reviewer would otherwise check by eye ---------- */
+function checks(rec) {
+  const out = [], g = rec.guests;
+  const lead = leadDays(rec.createdAt, rec.date);
+  out.push(lead >= 2 ? { ok: true, text: `活動前 ${lead} 個工作天提出` } : { ok: false, key: 'date', text: `活動前僅 ${lead} 個工作天提出，規定為 2 個工作天前` });
+  const badFmt = g.filter((x) => !plateOK(x.plate)).map((x) => x.plate);
+  out.push(badFmt.length ? { ok: false, plates: badFmt, text: `車號格式無法辨識：${badFmt.join('、')}` } : { ok: true, text: `${g.length} 個車號格式皆可辨識` });
+  const seen = new Set(), dup = new Set();
+  for (const x of g) { const p = normPlate(x.plate); if (seen.has(p)) dup.add(x.plate); seen.add(p); }
+  if (dup.size) out.push({ ok: false, plates: [...dup], text: `名單內車號重複：${[...dup].join('、')}` });
+  const badTime = g.filter((x) => !x.from || !x.to || x.to <= x.from);
+  out.push(badTime.length ? { ok: false, times: badTime.map((x) => g.indexOf(x)), text: `離開時間早於進入時間：${badTime.map((x) => x.name).join('、')}` } : { ok: true, text: '進出時間先後正確' });
+  const clash = [];
+  for (const o of records()) if (o.id !== rec.id && o.date === rec.date && !o.returned) for (const x of g) if (o.guests.some((y) => normPlate(y.plate) === normPlate(x.plate))) clash.push([x.plate, o.id]);
+  if (clash.length) out.push({ ok: false, plates: clash.map((c) => c[0]), text: `同一天已有其他申請使用相同車號：${clash.map((c) => `${c[0]}（${c[1]}）`).join('、')}` });
+  return out;
+}
+
+/* ---------- the desk ----------
+   Desk surface is a plane seen in one-point perspective: X = left/right from the chair, Z = distance from the
+   front edge, h = height above the desk. Everything lying on the desk is projected through P(); things that
+   stand up (monitor, mug, plant) are drawn straight on at the spot where they touch the desk. */
+const NS = 'http://www.w3.org/2000/svg';
+const svg = $('#scene'), world = $('#world');
+function S(tag, attrs, parent) { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); if (parent) parent.appendChild(el); return el; }
+const HORIZON = 150, FRONT = 900, DEPTH = 900, BACK = 1210;
+const P = (X, Z, h = 0) => { const s = 1 / (1 + Z / DEPTH); return [800 + X * s, HORIZON + (FRONT - HORIZON) * s - h * s]; };
+const pts = (a) => a.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+const quad = (p, X0, X1, Z0, Z1, fill, extra = {}, h = 0) => S('polygon', { points: pts([P(X0, Z0, h), P(X1, Z0, h), P(X1, Z1, h), P(X0, Z1, h)]), fill, ...extra }, p);
+const rect = (p, x, y, w, h, fill, rx = 0, extra = {}) => S('rect', { x, y, width: w, height: h, fill, rx, ...extra }, p);
+const SHEET_W = 330, SHEET_D = 460, SHEET_Z = 380, GAP = 7;
+let TRAY = 330, dyn = {};
+
+function buildScene() {
+  const narrow = mobileMQ.matches;
+  TRAY = narrow ? 205 : 330;
+  world.textContent = '';
+  const deco = S('g', { 'aria-hidden': 'true' }, world);
+  const g = () => S('g', {}, deco);
+  const defs = S('defs', {}, deco);
+  const [, backY] = P(0, BACK);
+
+  // wall and desk run far past the designed frame, so any window shape shows wall above and desk to the sides
+  rect(deco, -3000, -4000, 7600, 4000 + backY, '#e8eee2');
+  rect(deco, -3000, backY - 46, 7600, 46, '#dde5d6');
+  rect(deco, -3000, backY, 7600, 900 - backY + 400, '#e2c9a0');
+  rect(deco, -3000, backY, 7600, 10, 'rgba(90, 60, 20, .16)');
+  for (let X = -2600; X <= 2600; X += 260) S('path', { d: `M${P(X, 0).join(' ')}L${P(X, BACK).join(' ')}`, stroke: 'rgba(120, 85, 40, .1)', 'stroke-width': 2 }, deco);
+
+  // window onto the campus: the same greens, cream buildings and red visitor car as the applicant page
+  { const w = g(), x = 190, y = 70, W = 320, H = 300;
+    S('rect', { x, y, width: W, height: H, rx: 6 }, S('clipPath', { id: 'win' }, defs));
+    const v = S('g', { 'clip-path': 'url(#win)' }, w);
+    rect(v, x, y, W, H, '#d4e9f3'); S('ellipse', { cx: x + 250, cy: y + 62, rx: 46, ry: 13, fill: '#fff', opacity: .8 }, v); S('ellipse', { cx: x + 70, cy: y + 40, rx: 34, ry: 10, fill: '#fff', opacity: .7 }, v);
+    for (const [cx, r, c] of [[20, 46, '#9cc28a'], [96, 38, '#86b377'], [300, 50, '#9cc28a'], [236, 34, '#86b377']]) S('circle', { cx: x + cx, cy: y + 190, r, fill: c }, v);
+    rect(v, x + 92, y + 96, 170, 124, '#f0ecdf'); rect(v, x + 84, y + 88, 186, 12, '#c9c2ae', 2);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) rect(v, x + 104 + c * 26, y + 110 + r * 32, 15, 19, 'rgba(39, 51, 63, .55)', 1.5);
+    rect(v, x, y + 220, W, 34, '#c3dcae'); rect(v, x, y + 250, W, 50, '#b9bdc0'); S('path', { d: `M${x} ${y + 275}H${x + W}`, stroke: '#fff', 'stroke-width': 2.5, 'stroke-dasharray': '18 14' }, v);
+    for (const cx of [44, 284]) { rect(v, x + cx - 3, y + 214, 6, 26, '#7a6248'); S('circle', { cx: x + cx, cy: y + 204, r: 24, fill: '#6fa863' }, v); }
+    rect(v, x + 150, y + 254, 66, 15, '#e8553d', 6); S('path', { d: `M${x + 162} ${y + 254}q4 -12 14 -12h14q9 0 14 12z`, fill: '#e8553d' }, v); S('path', { d: `M${x + 167} ${y + 253}q3 -8 9 -8h6v8zM${x + 185} ${y + 245}h5q6 0 9 8h-14z`, fill: '#27333f' }, v);
+    for (const cx of [164, 203]) S('circle', { cx: x + cx, cy: y + 270, r: 6, fill: '#1f2327' }, v);
+    rect(w, x - 7, y - 7, W + 14, H + 14, 'none', 8, { stroke: '#fff', 'stroke-width': 14 }); S('path', { d: `M${x + W / 2} ${y}V${y + H}M${x} ${y + 150}H${x + W}`, stroke: '#fff', 'stroke-width': 8 }, w);
+    rect(w, x - 22, y + H + 7, W + 44, 12, '#f6f4ec', 3); rect(w, x - 7, y - 7, W + 14, H + 14, 'none', 8, { stroke: 'rgba(0,0,0,.08)', 'stroke-width': 1.5 }); }
+
+  // wall clock, set to the real time
+  { const c = g(); S('circle', { cx: 800, cy: 118, r: 54, fill: '#fff', stroke: '#0f5c4d', 'stroke-width': 8 }, c);
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; S('path', { d: `M${800 + Math.sin(a) * 40} ${118 - Math.cos(a) * 40}L${800 + Math.sin(a) * 45} ${118 - Math.cos(a) * 45}`, stroke: '#17231f', 'stroke-width': i % 3 ? 2 : 4, 'stroke-linecap': 'round' }, c); }
+    dyn.hour = S('path', { d: 'M800 118V92', stroke: '#17231f', 'stroke-width': 5, 'stroke-linecap': 'round' }, c);
+    dyn.min = S('path', { d: 'M800 118V82', stroke: '#17231f', 'stroke-width': 3, 'stroke-linecap': 'round' }, c);
+    S('circle', { cx: 800, cy: 118, r: 4, fill: '#e8553d' }, c); }
+
+  // pen cup and plant at the back of the desk
+  { const c = g(), [x, y] = P(-950, 1000);
+    for (const [dx, col, h] of [[-9, '#e8553d', 44], [0, '#17231f', 52], [9, '#4a7fb5', 40]]) rect(c, x + dx - 2.5, y - 44 - h + 20, 5, h, col, 2);
+    rect(c, x - 20, y - 44, 40, 46, '#0f5c4d', 5); S('ellipse', { cx: x, cy: y + 3, rx: 24, ry: 5, fill: 'rgba(60,40,10,.18)' }, c); }
+  { const c = g(), [x, y] = P(640, 1000);
+    S('ellipse', { cx: x, cy: y + 4, rx: 40, ry: 7, fill: 'rgba(60,40,10,.18)' }, c);
+    for (const [dx, dy, r, col] of [[-26, -84, 30, '#6fa863'], [24, -92, 32, '#86b377'], [0, -120, 30, '#6fa863'], [-4, -76, 26, '#9cc28a']]) S('circle', { cx: x + dx, cy: y + dy, r, fill: col }, c);
+    S('path', { d: `M${x - 30} ${y - 52}h60l-8 54h-44z`, fill: '#f3f1ea', stroke: 'rgba(0,0,0,.12)' }, c); }
+
+  // monitor: the plate-recognition allow-list this reviewer is feeding
+  { const m = g();
+    S('ellipse', { cx: 800, cy: 508, rx: 92, ry: 12, fill: 'rgba(60,40,10,.2)' }, m); rect(m, 782, 452, 36, 52, '#aeb5b9'); S('ellipse', { cx: 800, cy: 504, rx: 80, ry: 10, fill: '#c9cdd1' }, m);
+    rect(m, 596, 212, 408, 248, '#2b2f35', 12); rect(m, 608, 224, 384, 216, '#17231f', 4);
+    dyn.screen = S('g', {}, m); }
+
+  // name plate for whichever role is seated
+  { const n = g(), [x, y] = P(-330, 820);
+    S('ellipse', { cx: x, cy: y + 2, rx: 96, ry: 6, fill: 'rgba(60,40,10,.18)' }, n); rect(n, x - 88, y - 44, 176, 44, '#0b4539', 4); rect(n, x - 88, y - 8, 176, 8, '#082f27', 2);
+    dyn.plate = S('text', { x, y: y - 17, 'text-anchor': 'middle', 'font-size': 20, fill: '#fff' }, n); }
+
+  // mug with a little steam: someone is at work here
+  { const c = g(), [x, y] = P(-640, 700);
+    S('ellipse', { cx: x + 4, cy: y + 3, rx: 34, ry: 7, fill: 'rgba(60,40,10,.18)' }, c);
+    S('path', { d: `M${x + 24} ${y - 44}q24 2 22 20t-24 16`, fill: 'none', stroke: '#f6f4ec', 'stroke-width': 8 }, c);
+    rect(c, x - 27, y - 56, 54, 58, '#f6f4ec', 7); S('ellipse', { cx: x, cy: y - 55, rx: 27, ry: 6, fill: '#6b4a2f' }, c); rect(c, x - 27, y - 30, 54, 9, '#0f5c4d');
+    for (const [dx, cls] of [[-8, 'steam'], [9, 'steam b']]) S('path', { class: cls, d: `M${x + dx} ${y - 66}q-7 -10 0 -19t0 -19`, fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, c); }
+
+  // keyboard, ink pad and stamp (desktop layout only: on a phone the two trays take the whole desk)
+  if (!narrow) {
+    const k = g(); quad(k, -116, 116, 148, 332, '#f3f1ea', { stroke: 'rgba(0,0,0,.2)', 'stroke-width': 1.2 });
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) { if (r === 0 && c > 1 && c < 8) continue; quad(k, -106 + c * 21.6, -106 + c * 21.6 + 17.6, 162 + r * 42, 162 + r * 42 + 32, '#dcd8cc'); }
+    quad(k, -106 + 2 * 21.6, -106 + 7 * 21.6 + 17.6, 162, 194, '#dcd8cc');
+    const s = g(); quad(s, 560, 700, 180, 310, '#3a3f46'); quad(s, 572, 688, 192, 298, '#c8402c');
+    const [x, y] = P(790, 250); S('ellipse', { cx: x + 3, cy: y + 2, rx: 30, ry: 7, fill: 'rgba(60,40,10,.2)' }, s);
+    rect(s, x - 24, y - 22, 48, 22, '#c8402c', 3); rect(s, x - 16, y - 44, 32, 24, '#8a5a34', 3); rect(s, x - 11, y - 92, 22, 52, '#a06a3c', 9); S('circle', { cx: x, cy: y - 94, r: 15, fill: '#a06a3c' }, s);
+  }
+
+  // the two trays. Each is one focusable control; its paper is redrawn whenever the counts change.
+  const tray = (id, cx) => {
+    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world);
+    quad(t, cx - 205, cx + 205, 108, 655, 'rgba(60,40,10,.2)', { transform: 'translate(5 6)' });
+    quad(t, cx - 198, cx + 198, 112, 648, '#0b4539'); quad(t, cx - 182, cx + 182, 130, 632, '#12705d');
+    const paper = S('g', { class: 'sheets' }, t);
+    const [lx, ly] = P(cx, 82);
+    quad(t, cx - (narrow ? 170 : 120), cx + (narrow ? 170 : 120), narrow ? 44 : 58, 104, '#fff', { stroke: 'rgba(0,0,0,.18)', 'stroke-width': 1 });
+    const label = S('text', { x: lx, y: ly + (narrow ? 14 : 7), 'text-anchor': 'middle', 'font-size': narrow ? 30 : 20, fill: '#17231f' }, t);   // phone: the scene is drawn at under half size, so the label is larger
+    const a = P(cx - 215, 40), b = P(cx + 215, 40), c = P(cx, 660, 90);
+    rect(t, a[0], c[1], b[0] - a[0], a[1] - c[1], 'none', 16, { class: 'ring', stroke: '#0f5c4d', 'stroke-width': 4, 'stroke-dasharray': '2 10', 'stroke-linecap': 'round' });
+    return { el: t, paper, label, cx };
+  };
+  dyn.inbox = tray('in-hot', -TRAY); dyn.outbox = tray('out-hot', TRAY);
+  for (const [t, fn] of [[dyn.inbox, () => openTop()], [dyn.outbox, () => openOut()]]) {
+    t.el.addEventListener('click', fn);
+    t.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fn(); } });
+  }
+  fit(); refresh();
+}
+
+// a sheet of paper lying in a tray: slightly askew, k sheets up the stack; `part` is a region of the sheet in -0.5…0.5
+function sheetPoly(parent, cx, k, fill, extra = {}, part = [-0.5, 0.5, -0.5, 0.5]) {
+  const a = ((k * 37) % 7 - 3) * 0.013, ox = ((k * 53) % 9 - 4) * 2.2, ca = Math.cos(a), sa = Math.sin(a);
+  const [u0, u1, v0, v1] = part;
+  const corner = (u, v) => { const x = u * SHEET_W, z = v * SHEET_D; return P(cx + ox + x * ca - z * sa, SHEET_Z + x * sa + z * ca, k * GAP); };
+  return S('polygon', { points: pts([corner(u0, v0), corner(u1, v0), corner(u1, v1), corner(u0, v1)]), fill, ...extra }, parent);
+}
+function drawStack(t, n, stamped) {
+  t.paper.textContent = '';
+  const shown = Math.min(n, 14);
+  for (let k = 0; k < shown; k++) {
+    sheetPoly(t.paper, t.cx, k, '#fffdf7', { stroke: 'rgba(40,30,10,.28)', 'stroke-width': 1 });
+    if (k < shown - 1) continue;
+    sheetPoly(t.paper, t.cx, k, '#17231f', {}, [-0.26, 0.26, 0.37, 0.41]);
+    for (const [v, u1] of [[0.27, 0.36], [0.2, 0.36], [0.13, 0.36], [0.02, 0.36], [-0.05, 0.36], [-0.12, 0.2]]) sheetPoly(t.paper, t.cx, k, 'rgba(23,35,31,.2)', {}, [-0.38, u1, v, v + 0.025]);
+    for (let i = 0; i < 3; i++) sheetPoly(t.paper, t.cx, k, 'none', { stroke: 'rgba(23,35,31,.4)', 'stroke-width': 1 }, [-0.38 + i * 0.255, -0.38 + (i + 1) * 0.255, -0.4, -0.22]);
+    if (stamped) { const [x, y] = P(t.cx, SHEET_Z - 140, k * GAP); S('ellipse', { cx: x, cy: y, rx: 15, ry: 9, fill: 'none', stroke: '#e8553d', 'stroke-width': 3 }, t.paper); }
+  }
+}
+function drawScreen() {
+  const s = dyn.screen, role = ROLES[rstate.role]; s.textContent = '';
+  const T = (x, y, str, size, fill, anchor = 'start') => { const t = S('text', { x, y, 'font-size': size, fill, 'text-anchor': anchor }, s); t.textContent = str; return t; };
+  rect(s, 608, 224, 384, 34, '#0f5c4d'); T(622, 247, '車牌辨識系統 · 臨停白名單', 16, '#fff');
+  const filed = records().filter((r) => r.stage >= 3).map((r) => ({ r, l: lastBy(r, 'office') })).filter((x) => x.l).sort((a, b) => a.l.at < b.l.at ? 1 : -1);
+  const rows = filed.flatMap(({ r }) => r.guests.map((x) => [x.plate, r.date.slice(5).replace('-', '/'), `${x.from}–${x.to}`])).slice(0, 4);
+  T(622, 284, `${role.todo} ${queue().length} 件`, 18, '#ffd27a'); T(978, 284, `已放行車號 ${filed.reduce((n, x) => n + x.r.guests.length, 0)}`, 15, '#9fb3ac', 'end');
+  S('path', { d: 'M622 296H978', stroke: 'rgba(255,255,255,.18)' }, s);
+  if (!rows.length) { T(622, 326, '尚無建檔車號', 15, '#9fb3ac'); S('rect', { class: 'caret', x: 728, y: 313, width: 9, height: 16, fill: '#9fb3ac' }, s); }
+  rows.forEach(([p, d, t], i) => { const y = 324 + i * 29; T(622, y, p, 17, '#fff').setAttribute('font-family', 'ui-monospace, Consolas, monospace'); T(790, y, d, 15, '#9fb3ac'); T(978, y, t, 15, '#9fb3ac', 'end'); });
+}
+function drawClock() { const d = new Date(), m = d.getMinutes() * 6, h = (d.getHours() % 12) * 30 + d.getMinutes() / 2; dyn.min.setAttribute('transform', `rotate(${m} 800 118)`); dyn.hour.setAttribute('transform', `rotate(${h} 800 118)`); }
+
+// Frame the desk: fill the height, crop or extend the sides; when the window is too narrow for both trays, zoom
+// out to fit them and let the wall take the extra height.
+function fit() {
+  const W = innerWidth, H = innerHeight, minW = mobileMQ.matches ? 840 : 1240;
+  let s = H / 900; if (W / s < minW) s = W / minW;
+  const vw = W / s, vh = H / s;
+  svg.setAttribute('viewBox', `${800 - vw / 2} ${900 - vh + (mobileMQ.matches ? 36 : 0)} ${vw} ${vh}`);   // on a phone, leave the tray labels clear of the bottom edge
+}
+
+/* ---------- desk state → scene, intro card, status pill ---------- */
+const intro = $('#intro'), pill = $('#pill'), review = $('#review'), sheet = $('#sheet'), panel = $('#panel'), outbox = $('#outbox'), outlist = $('#outlist');
+let current = null, busy = false;
+function refresh() {
+  const role = ROLES[rstate.role], q = queue(), done = processed(), other = rstate.role === 'office' ? 'head' : 'office';
+  drawStack(dyn.inbox, q.length - (current ? 1 : 0), false); drawStack(dyn.outbox, done.length, true);
+  dyn.inbox.label.textContent = `待審 ${q.length} 件`; dyn.outbox.label.textContent = `已處理 ${done.length} 件`;
+  dyn.inbox.el.setAttribute('aria-label', q.length ? `待審文件 ${q.length} 件，拿起最上面一件` : '待審文件：目前沒有');
+  dyn.inbox.el.classList.toggle('empty', !q.length); dyn.inbox.el.setAttribute('aria-disabled', String(!q.length));
+  dyn.outbox.el.setAttribute('aria-label', `已處理文件 ${done.length} 件，查看清單`);
+  dyn.plate.textContent = role.name;
+  drawScreen(); drawClock();
+  document.querySelectorAll('.roles button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.role === rstate.role)));
+  intro.innerHTML = q.length ? `
+      <p class="eyebrow">${esc(role.name)}的辦公桌</p>
+      <h1>桌上有 ${q.length} 件申請${role.todo}</h1>
+      <p>點左邊那疊文件，最上面一張會拿到面前。看完後蓋章或退回，文件就移到右邊的「已處理」。</p>
+      <button class="btn" id="btn-open" type="button">拿起最上面一件 →</button>` : `
+      <p class="eyebrow">${esc(role.name)}的辦公桌</p>
+      <h1>待審的都處理完了</h1>
+      <p>${done.length ? `右邊的匣子裡有 ${done.length} 件已處理，可以點開查看或撤回。` : '這個身分目前沒有文件要看。'}${queue(other).length ? `另一個身分還有 ${queue(other).length} 件。` : ''}</p>
+      <button class="btn ghost" id="btn-switch" type="button">換成${esc(ROLES[other].name)}</button>`;
+  pill.textContent = q.length ? `待審 ${q.length} 件 · 點左邊的文件堆，或按 Enter 拿起最上面一件` : `沒有待審文件 · 已處理 ${done.length} 件`;
+}
+function setRole(r) { if (current || busy || !ROLES[r] || r === rstate.role) return; rstate.role = r; saveJSON(RSTORE, rstate); refresh(); }
+function lockDesk(on) { for (const el of [$('#stage'), intro, pill, $('#topbar')]) el.inert = on; }
+
+/* ---------- the sheet in hand ---------- */
+function sealHTML(l, fresh) {
+  const d = new Date(l.at);
+  return `<span class="seal${fresh ? ' thump' : ''}"><b>${ROLES[l.role].seal}</b><small>${ROLES[l.role].short}<br>${roc(d)}</small></span>`;
+}
+function renderSheet(rec, fresh = false) {
+  const flags = checks(rec).filter((c) => !c.ok), badPlates = new Set(flags.flatMap((f) => f.plates || [])), badTimes = new Set(flags.flatMap((f) => f.times || []));
+  const dateBad = flags.some((f) => f.key === 'date');
+  const head = [...rec.log].reverse().find((l) => l.role === 'head' && l.action === 'approve'), office = [...rec.log].reverse().find((l) => l.role === 'office' && l.action === 'approve');
+  const last = rec.log[rec.log.length - 1], isNew = (l) => fresh && l === last;
+  const waiting = (role) => !rec.returned && rec.stage === ROLES[role].stage;
+  sheet.innerHTML = `
+    <p class="docno"><span class="plate" id="paper-id">${esc(rec.id)}</span>${rec.demo ? '<span class="tag">示範資料</span>' : '<span class="tag ok">來自申請端</span>'}</p>
+    <header><h2 id="paper-title">臺北市立大學臨時停車申請表</h2></header>
+    ${rec.returned ? `<span class="seal returned${fresh ? ' thump' : ''}"><b>退回</b></span>` : ''}
+    <table class="form"><tbody>
+      <tr><th scope="row">申請單位</th><td>${esc(rec.unit)}</td><th scope="row">申請日期</th><td>${roc(new Date(rec.createdAt))}</td></tr>
+      <tr><th scope="row">申請人</th><td>${esc(rec.applicant)}</td><th scope="row">Email</th><td>${esc(rec.email)}</td></tr>
+      <tr><th scope="row">停車校區</th><td>${esc(rec.campus)}</td><th scope="row">活動日期</th><td class="${dateBad ? 'flag' : ''}">${esc(rec.date)}</td></tr>
+      <tr><th scope="row">活動名稱</th><td colspan="3">${esc(rec.event)}</td></tr>
+    </tbody></table>
+    <h3>貴賓名單 <small>本校採車牌辨識系統，請務必確認車號正確</small></h3>
+    <table class="guests"><thead><tr><th scope="col">車號</th><th scope="col">姓名（手機）</th><th scope="col">進入校區時間</th></tr></thead><tbody>
+      ${rec.guests.map((g, i) => `<tr><td class="${badPlates.has(g.plate) ? 'flag' : ''}"><span class="plate">${esc(g.plate)}</span></td><td>${esc(g.name)}${g.phone ? `<br><small>${esc(g.phone)}</small>` : ''}</td><td class="${badTimes.has(i) ? 'flag' : ''}">${esc(g.from)} – ${esc(g.to)}</td></tr>`).join('')}
+    </tbody></table>
+    <div class="signs" id="signs">
+      <div><strong>申請人</strong>${esc(rec.applicant)}<br><small>${stamp(rec.createdAt)} 送出</small></div>
+      <div class="${waiting('head') ? 'now' : ''}"><strong>申請單位主管</strong>${head ? sealHTML(head, isNew(head)) : `<span class="wait">${waiting('head') ? '等待核章' : '—'}</span>`}</div>
+      <div class="${waiting('office') ? 'now' : ''}"><strong>事務組 車牌系統建檔</strong>${office ? `${sealHTML(office, isNew(office))}${office.note ? `<br><small>備註：${esc(office.note)}</small>` : ''}` : `<span class="wait">${waiting('office') ? '等待建檔' : '—'}</span>`}</div>
+    </div>
+    ${rec.returned ? `<p class="note" style="background:#fde7e4;color:#8f1d16">退回原因（${ROLES[rec.returned.role].short}）：${esc(rec.returned.reason)}</p>` : ''}
+    <ol class="rules"><li>車輛請依規定路線及限速行駛，並停放於停車格內；違規者日後不再受理申請。</li><li>本校僅提供停車空間，不負車輛保管責任。</li></ol>`;
+}
+function renderPanel(rec) {
+  const role = ROLES[rstate.role], cs = checks(rec), bad = cs.filter((c) => !c.ok), n = queue().length;
+  const chips = [...bad.map((c) => c.text), '資料不全，請補齊後重新申請'];
+  panel.innerHTML = `
+    <p class="eyebrow">${esc(role.name)} · 待審 ${n} 件中最上面的一件</p>
+    <h2>${role.ask}</h2>
+    <ul class="checks" id="checks">${cs.map((c) => `<li class="${c.ok ? 'ok' : 'bad'}">${esc(c.text)}</li>`).join('')}</ul>
+    <p class="fine">${bad.length ? `有 ${bad.length} 項需要留意，已在文件上用黃底標出。` : '自動檢查沒有發現問題。'}檢查只是輔助，決定權在審核人。</p>
+    <label class="field"><span class="lab">備註 <span class="hint">（退回時必填，會給申請人看）</span></span><textarea id="f-note" aria-describedby="err-note"></textarea><span class="err" id="err-note" role="alert"></span></label>
+    <div class="chips" aria-label="常用退回原因">${chips.map((c) => `<button type="button" data-chip="${esc(c)}">＋ ${esc(c.length > 16 ? c.slice(0, 15) + '…' : c)}</button>`).join('')}</div>
+    <button class="btn" id="btn-approve" type="button">${role.btn}</button>
+    <div class="acts2"><button class="btn ghost danger" id="btn-return" type="button">退回申請人</button><button class="btn ghost" id="btn-later" type="button"${n < 2 ? ' disabled' : ''}>稍後處理</button></div>
+    <button class="linkbtn" id="btn-back" type="button">先放回桌上（Esc）</button>`;
+}
+// move the sheet between its place on the desk and the reading position
+function fly(tray, dir) {
+  if (reduceMotion) return Promise.resolve();
+  const r = tray.paper.getBoundingClientRect().width ? tray.paper.getBoundingClientRect() : tray.el.getBoundingClientRect(), b = sheet.getBoundingClientRect();
+  const k = Math.max(0.05, r.width / b.width);
+  const at = `translate(${r.left + r.width / 2 - (b.left + b.width / 2)}px, ${r.top + r.height / 2 - (b.top + b.height / 2)}px) scale(${k}, ${Math.max(0.03, r.height / b.height)}) rotate(-2deg)`;
+  const frames = dir === 'in' ? [{ transform: at, opacity: .5 }, { transform: 'none', opacity: 1 }] : [{ transform: 'none', opacity: 1 }, { transform: at, opacity: .4 }];
+  const a = sheet.animate(frames, { duration: 420, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'both' });
+  return Promise.race([a.finished.catch(() => {}), sleep(700)]).then(() => a.cancel());
+}
+async function openTop() {
+  if (busy || current || !outbox.hidden) return;
+  const rec = queue()[0]; if (!rec) return;
+  busy = true; current = rec;
+  renderSheet(rec); renderPanel(rec);
+  review.classList.add('moving'); review.hidden = false; review.scrollTop = 0; lockDesk(true);
+  drawStack(dyn.inbox, queue().length - 1, false);
+  requestAnimationFrame(() => review.classList.remove('moving'));
+  await fly(dyn.inbox, 'in');
+  sheet.focus({ preventScroll: true });
+  busy = false;
+}
+async function putAway(to) {                    // to: 'in' (back on the stack) or 'out' (processed tray)
+  review.classList.add('moving');
+  review.scrollTop = 0;
+  await fly(to === 'out' ? dyn.outbox : dyn.inbox, 'out');
+  review.hidden = true; review.classList.remove('moving'); current = null; lockDesk(false);
+  refresh();
+  (queue().length ? dyn.inbox.el : $('#btn-switch') || dyn.outbox.el).focus({ preventScroll: true });
+}
+async function close(kind) {
+  if (busy || !current) return; busy = true;
+  if (kind === 'later') { rstate.later = [...rstate.later.filter((id) => id !== current.id), current.id]; saveJSON(RSTORE, rstate); }
+  await putAway('in');
+  busy = false;
+}
+async function act(action) {
+  if (busy || !current) return;
+  const ta = $('#f-note'), note = ta.value.trim();
+  if (action === 'return' && !note) { ta.setAttribute('aria-invalid', 'true'); $('#err-note').textContent = '請寫下退回原因，申請人才知道要改什麼'; ta.focus(); return; }
+  busy = true;
+  panel.querySelectorAll('button, textarea').forEach((el) => { el.disabled = true; });
+  decide(current, action, note);
+  renderSheet(current, true);
+  const mark = sheet.querySelector('.thump');
+  if (mark) { const r = mark.getBoundingClientRect(); if (r.bottom > innerHeight || r.top < 60) mark.scrollIntoView({ block: 'center' }); }
+  pill.textContent = action === 'approve' ? `${current.id} ${ROLES[rstate.role].did}` : `${current.id} 已退回申請人`;
+  await sleep(reduceMotion ? 350 : 950);
+  await putAway('out');
+  busy = false;
+}
+panel.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.chip) { const ta = $('#f-note'); ta.value = (ta.value.trim() ? ta.value.trim() + '；' : '') + b.dataset.chip; ta.removeAttribute('aria-invalid'); $('#err-note').textContent = ''; ta.focus(); return; }
+  if (b.id === 'btn-approve') act('approve'); else if (b.id === 'btn-return') act('return'); else if (b.id === 'btn-later') close('later'); else if (b.id === 'btn-back') close('back');
+});
+panel.addEventListener('input', (e) => { if (e.target.id === 'f-note' && e.target.value.trim()) { e.target.removeAttribute('aria-invalid'); $('#err-note').textContent = ''; } });
+review.addEventListener('click', (e) => { if (e.target === review) close('back'); });
+
+/* ---------- processed tray ---------- */
+function renderOut() {
+  const role = ROLES[rstate.role], list = processed();
+  outlist.innerHTML = `
+    <p class="eyebrow">${esc(role.name)} · 已處理</p>
+    <h2 id="out-title" tabindex="-1">右邊匣子裡的 ${list.length} 件</h2>
+    ${list.length ? '' : '<p class="note">還沒有處理過的文件。</p>'}
+    ${list.map((r) => { const l = lastBy(r, rstate.role), ret = l.action === 'return';
+      return `<article class="rec"><h3><span class="plate">${esc(r.id)}</span><span class="tag ${ret ? 'bad' : 'ok'}">${ret ? '已退回申請人' : role.did}</span></h3>
+        <p class="meta">${esc(r.unit)}　${esc(r.date)}　${esc(r.event)}<br>車號：${r.guests.map((g) => `<span class="plate">${esc(g.plate)}</span>`).join('、')}<br>${stamp(l.at)}${l.note ? `　${ret ? '原因' : '備註'}：${esc(l.note)}` : ''}</p>
+        ${canUndo(r) ? `<button class="btn ghost small" type="button" data-undo="${esc(r.id)}">撤回，放回待審</button>` : '<p class="meta">下一關已處理，無法撤回。</p>'}</article>`; }).join('')}
+    <div class="listfoot"><button class="btn small" id="btn-out-close" type="button">回到桌面</button><button class="linkbtn" id="btn-reset" type="button">重置示範資料</button></div>`;
+}
+function openOut() { if (busy || current) return; renderOut(); outbox.hidden = false; lockDesk(true); $('#out-title').focus({ preventScroll: true }); }
+function closeOut() { if (outbox.hidden) return; outbox.hidden = true; lockDesk(false); refresh(); dyn.outbox.el.focus({ preventScroll: true }); }
+outbox.addEventListener('click', (e) => {
+  if (e.target === outbox) return closeOut();
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.undo) { undo(b.dataset.undo); renderOut(); refresh(); $('#out-title').focus({ preventScroll: true }); }
+  else if (b.id === 'btn-out-close') closeOut();
+  else if (b.id === 'btn-reset') { rstate = { over: {}, later: [], role: rstate.role }; saveJSON(RSTORE, rstate); closeOut(); }
+});
+
+/* ---------- wiring ---------- */
+intro.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btn-open') openTop(); else if (b.id === 'btn-switch') { setRole(rstate.role === 'office' ? 'head' : 'office'); ($('#btn-open') || $('#btn-switch'))?.focus(); } });
+$('#topbar').addEventListener('click', (e) => { const b = e.target.closest('[data-role]'); if (b) setRole(b.dataset.role); });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (current) close('back'); else closeOut(); }
+  else if (e.key === 'Enter' && !current && outbox.hidden && (document.activeElement === document.body || !document.activeElement)) openTop();
+});
+addEventListener('resize', fit);
+mobileMQ.addEventListener('change', buildScene);
+addEventListener('storage', (e) => { if (e.key === STORE && !current) refresh(); });      // a new application sent from another tab lands on the desk
+setInterval(drawClock, 20000);
+buildScene();
+
+window.__rev = { get role() { return rstate.role; }, get current() { return current?.id ?? null; }, get busy() { return busy; }, queue: (r) => queue(r).map((x) => x.id), processed: (r) => processed(r).map((x) => x.id), record: (id) => records().find((r) => r.id === id), checks: (id) => checks(records().find((r) => r.id === id)), leadDays, setRole };
+</script>
+</body>
+</html>
