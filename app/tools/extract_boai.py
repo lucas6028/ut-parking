@@ -1,5 +1,5 @@
 """Cut the 2D map layers the scroll page needs out of the campus3d data set (OpenStreetMap + Taipei sidewalk survey).
-usage: python tools/extract_boai.py      -> writes boai-data.js next to index.html
+usage: python tools/extract_boai.py      -> writes boai-data.js next to apply.html
 Coordinates stay in metres, x east / y north, relative to the campus origin."""
 import json, os
 here = os.path.dirname(os.path.abspath(__file__))

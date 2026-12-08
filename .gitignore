@@ -4,5 +4,4 @@ __pycache__/
 # downloaded source data and caches (re-fetch with the scripts in campus3d/tools)
 campus3d/tools/cache/
 # screenshots written by the end-to-end scripts
-scroll-poc/shots/
-review-poc/shots/
+app/shots/

@@ -199,7 +199,7 @@
     <button type="button" data-role="head" aria-pressed="false">單位主管</button>
     <button type="button" data-role="office" aria-pressed="false">事務組</button>
   </div>
-  <a href="../scroll-poc/index.html">申請端 →</a>
+  <a href="apply.html">申請端 →</a>
 </header>
 
 <section class="card intro" id="intro" aria-live="polite"></section>
@@ -221,7 +221,7 @@
    The scene is one illustrated SVG seen from the reviewer's chair. Applications waiting for this
    reviewer are a stack of paper in the left tray; clicking it brings the top sheet up as a DOM
    form (official layout), where it is stamped or returned and then slides into the right tray.
-   Records are shared with the applicant page (../scroll-poc/index.html) through localStorage.
+   Records are shared with the applicant page (apply.html) through localStorage.
    ============================================================================================ */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

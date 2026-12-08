@@ -1,12 +1,12 @@
 // End-to-end check of the reviewer desk POC in headless Edge over the DevTools protocol (no packages needed).
-// usage: node tools/e2e.mjs [outDir]      → prints PASS/FAIL per check, writes screenshots to outDir
+// usage: node tools/review-e2e.mjs [outDir]      → prints PASS/FAIL per check, writes screenshots to outDir
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const BASE = pathToFileURL(path.join(here, '..', 'index.html')).href;
+const BASE = pathToFileURL(path.join(here, '..', 'review.html')).href;
 const OUT = path.resolve(process.argv[2] || path.join(here, '..', 'shots'));
 fs.mkdirSync(OUT, { recursive: true });
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';

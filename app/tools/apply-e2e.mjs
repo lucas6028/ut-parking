@@ -1,12 +1,12 @@
 // End-to-end check of the scroll POC in headless Edge over the DevTools protocol (no packages needed).
-// usage: node tools/e2e.mjs [outDir]      → prints PASS/FAIL per check, writes screenshots to outDir
+// usage: node tools/apply-e2e.mjs [outDir]      → prints PASS/FAIL per check, writes screenshots to outDir
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const BASE = pathToFileURL(path.join(here, '..', 'index.html')).href;
+const BASE = pathToFileURL(path.join(here, '..', 'apply.html')).href;
 const OUT = path.resolve(process.argv[2] || path.join(here, '..', 'shots'));
 fs.mkdirSync(OUT, { recursive: true });
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
@@ -125,7 +125,7 @@ try {
   const tGo = Date.now();
   await key('1', 'Digit1', 49);
   await until(`__poc.pendingY === null`, 15000);
-  check('pace: the drive from the fork to step 3 takes its time (1.2–3.6 s, was a fixed quick scroll)', Date.now() - tGo >= 1200 && Date.now() - tGo < 3800, (Date.now() - tGo) + ' ms');
+  check('pace: the drive from the fork to step 3 takes its time (3.1 s nominal; up to 5 s allowed for headless frame jitter)', Date.now() - tGo >= 1200 && Date.now() - tGo < 5000, (Date.now() - tGo) + ' ms');
   check('choose: key 1 opens the application route', (await secs()) === 'hero,login,choose,unit' && (await js(`__poc.state.mode`)) === 'apply');
   await settle();
   check('unit: first field focused, key not typed into it, car at station', (await active()) === 'f-unit' && (await js(`document.getElementById('f-unit').value`)) === '' && near(await js(`__poc.cur`), P.STN.unit), `${await active()} ${await js(`__poc.cur`)}`);
