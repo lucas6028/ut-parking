@@ -383,6 +383,23 @@ function buildScene() {
     dyn.min = S('path', { d: 'M800 118V82', stroke: '#17231f', 'stroke-width': 3, 'stroke-linecap': 'round' }, c);
     S('circle', { cx: 800, cy: 118, r: 4, fill: '#e8553d' }, c); }
 
+  // OA partition (屏風) boxing the seat in on three sides: head-high blue fabric panels in thick aluminium frames,
+  // drawn from photos of the real thing
+  { const c = g(), PX = 1100, PH = 440, AL = '#cfd4d7', ALD = '#9aa3a8', [xl, yb] = P(-PX, BACK), [xr] = P(PX, BACK), [, yt] = P(0, BACK, PH), n = 2, pw = (xr - xl) / n;
+    rect(c, xl, yb, xr - xl, 14, 'rgba(60,40,10,.16)');
+    for (let i = 0; i < n; i++) { const x = xl + i * pw;
+      rect(c, x, yt, pw, yb - yt, AL); rect(c, x + 9, yt + 9, pw - 18, yb - yt - 18, '#3d78b8', 2, { stroke: ALD, 'stroke-width': 1.5 });
+      rect(c, x + 9, yt + 9, pw - 18, 26, 'rgba(255,255,255,.08)'); }
+    for (const sx of [-1, 1]) {
+      const X = sx * PX, edge = (Z0, Z1, h0, h1) => pts([P(X, Z0, h0), P(X, Z0, h1), P(X, Z1, h1), P(X, Z1, h0)]);
+      S('path', { d: `M${P(X, BACK).join(' ')}L${P(X, -420).join(' ')}`, stroke: 'rgba(60,40,10,.22)', 'stroke-width': 10 }, c);
+      S('polygon', { points: edge(BACK, -420, 0, PH), fill: AL }, c);
+      S('polygon', { points: edge(BACK - 24, -420, 18, PH - 18), fill: '#346ba8', stroke: ALD, 'stroke-width': 1.5 }, c);
+      for (const Z of [520, -40]) S('polygon', { points: edge(Z + 14, Z - 14, 0, PH), fill: AL, stroke: ALD, 'stroke-width': 1 }, c);       // joints between panels
+      S('path', { d: `M${P(X, BACK, PH).join(' ')}L${P(X, -420, PH).join(' ')}`, stroke: '#e3e6e8', 'stroke-width': 6 }, c); }
+    for (let i = 0; i <= n; i++) rect(c, xl + i * pw - 8, yt - 5, 16, yb - yt + 9, AL, 2, { stroke: ALD, 'stroke-width': 1.2 });                 // posts
+    rect(c, xl - 8, yt - 6, xr - xl + 16, 7, '#e3e6e8', 2, { stroke: ALD, 'stroke-width': 1 }); }
+
   // pen cup and plant at the back of the desk
   { const c = g(), [x, y] = P(-950, 1000);
     for (const [dx, col, h] of [[-9, '#e8553d', 44], [0, '#17231f', 52], [9, '#4a7fb5', 40]]) rect(c, x + dx - 2.5, y - 44 - h + 20, 5, h, col, 2);
