@@ -401,22 +401,26 @@ function buildScene() {
   rect(deco, -3000, backY, 7600, 9, '#9aa3a8');
   for (let X = -2600; X <= 2600; X += 260) S('path', { d: `M${P(X, 0).join(' ')}L${P(X, BACK).join(' ')}`, stroke: 'rgba(120, 85, 40, .1)', 'stroke-width': 2 }, deco);
 
-  // OA partitions around the seat: low grey-blue fabric panels with aluminium trim, notices pinned to the back one
-  { const c = g(), PX = 1400, PH = 234, [xl, yb] = P(-PX, BACK), [xr] = P(PX, BACK), [, yt] = P(0, BACK, PH), n = 3, pw = (xr - xl) / n;
-    rect(c, xl, yt, xr - xl, yb - yt + 9, '#8a9fb3');
-    for (let i = 0; i < n; i++) rect(c, xl + i * pw + 9, yt + 12, pw - 18, yb - yt - 18, '#93a8bb', 3, { stroke: 'rgba(40,60,80,.14)' });
-    for (let i = 0; i <= n; i++) rect(c, xl + i * pw - 4, yt - 2, 8, yb - yt + 11, '#c5cbce', 1, { stroke: 'rgba(0,0,0,.12)' });
-    rect(c, xl - 4, yt - 5, xr - xl + 8, 8, '#d3d8da', 2, { stroke: 'rgba(0,0,0,.12)' });
-    rect(c, xl, yb, xr - xl, 12, 'rgba(60,40,10,.14)');
-    for (const [x, w, h, col, pin, rot] of [[xl + 250, 62, 50, '#fffdf7', '#e8553d', -3], [xr - 150, 50, 44, '#ffe680', '#3f6fb0', 3]]) {
-      const n2 = S('g', { transform: `rotate(${rot} ${x + w / 2} ${yt + 22})` }, c);
-      rect(n2, x, yt + 20, w, h, col, 1, { stroke: 'rgba(0,0,0,.12)' }); for (let k = 0; k < 3; k++) S('path', { d: `M${x + 8} ${yt + 34 + k * 9}h${w - 16 - k * 9}`, stroke: 'rgba(23,35,31,.35)', 'stroke-width': 2 }, n2);
-      S('circle', { cx: x + w / 2, cy: yt + 24, r: 3.5, fill: pin }, n2); }
+  // OA partition (屏風) boxing the seat in on three sides: head-high blue fabric panels in thick aluminium frames,
+  // drawn from photos of the real thing; a couple of notices are pinned to the back one
+  { const c = g(), PX = 1100, PH = 440, AL = '#cfd4d7', ALD = '#9aa3a8', [xl, yb] = P(-PX, BACK), [xr] = P(PX, BACK), [, yt] = P(0, BACK, PH), n = 2, pw = (xr - xl) / n;
+    rect(c, xl, yb, xr - xl, 14, 'rgba(60,40,10,.16)');
+    for (let i = 0; i < n; i++) { const x = xl + i * pw;
+      rect(c, x, yt, pw, yb - yt, AL); rect(c, x + 9, yt + 9, pw - 18, yb - yt - 18, '#3d78b8', 2, { stroke: ALD, 'stroke-width': 1.5 });
+      rect(c, x + 9, yt + 9, pw - 18, 26, 'rgba(255,255,255,.08)'); }
+    for (const [x, w, h, col, pin, rot] of [[xl + 150, 64, 52, '#fffdf7', '#e8553d', -3], [xr - 190, 52, 46, '#ffe680', '#e8553d', 3]]) {
+      const n2 = S('g', { transform: `rotate(${rot} ${x + w / 2} ${yt + 40})` }, c);
+      rect(n2, x, yt + 38, w, h, col, 1, { stroke: 'rgba(0,0,0,.15)' }); for (let k = 0; k < 3; k++) S('path', { d: `M${x + 8} ${yt + 54 + k * 9}h${w - 16 - k * 9}`, stroke: 'rgba(23,35,31,.4)', 'stroke-width': 2 }, n2);
+      S('circle', { cx: x + w / 2, cy: yt + 43, r: 3.5, fill: pin }, n2); }
     for (const sx of [-1, 1]) {
-      S('polygon', { points: pts([P(sx * PX, BACK), P(sx * PX, BACK, PH), P(sx * PX, -420, PH), P(sx * PX, -420)]), fill: '#7d93a8' }, c);
-      S('polygon', { points: pts([P(sx * PX, BACK, PH - 26), P(sx * PX, BACK, 26), P(sx * PX, -420, 26), P(sx * PX, -420, PH - 26)]), fill: '#879cb0' }, c);
-      S('path', { d: `M${P(sx * PX, BACK, PH).join(' ')}L${P(sx * PX, -420, PH).join(' ')}`, stroke: '#d3d8da', 'stroke-width': 7 }, c);
-      S('path', { d: `M${P(sx * PX, BACK).join(' ')}L${P(sx * PX, -420).join(' ')}`, stroke: 'rgba(60,40,10,.2)', 'stroke-width': 5 }, c); } }
+      const X = sx * PX, edge = (Z0, Z1, h0, h1) => pts([P(X, Z0, h0), P(X, Z0, h1), P(X, Z1, h1), P(X, Z1, h0)]);
+      S('path', { d: `M${P(X, BACK).join(' ')}L${P(X, -420).join(' ')}`, stroke: 'rgba(60,40,10,.22)', 'stroke-width': 10 }, c);
+      S('polygon', { points: edge(BACK, -420, 0, PH), fill: AL }, c);
+      S('polygon', { points: edge(BACK - 24, -420, 18, PH - 18), fill: '#346ba8', stroke: ALD, 'stroke-width': 1.5 }, c);
+      for (const Z of [520, -40]) S('polygon', { points: edge(Z + 14, Z - 14, 0, PH), fill: AL, stroke: ALD, 'stroke-width': 1 }, c);       // joints between panels
+      S('path', { d: `M${P(X, BACK, PH).join(' ')}L${P(X, -420, PH).join(' ')}`, stroke: '#e3e6e8', 'stroke-width': 6 }, c); }
+    for (let i = 0; i <= n; i++) rect(c, xl + i * pw - 8, yt - 5, 16, yb - yt + 9, AL, 2, { stroke: ALD, 'stroke-width': 1.2 });                 // posts
+    rect(c, xl - 8, yt - 6, xr - xl + 16, 7, '#e3e6e8', 2, { stroke: ALD, 'stroke-width': 1 }); }
 
   // green desk mat under a clear film; the papers every office keeps beneath it show around the trays
   { const m = g();
@@ -439,7 +443,7 @@ function buildScene() {
     S('circle', { cx: 800, cy: 118, r: 4, fill: '#e8553d' }, c); }
 
   // back of the desk: pen cup and a pile of colour-coded document folders (red 最速件, blue 速件, white 普通件)
-  { const c = g(), [x, y] = P(-1080, 1000);
+  { const c = g(), [x, y] = P(-1000, 1010);
     for (const [dx, col, h] of [[-9, '#e8553d', 44], [0, '#17231f', 52], [9, '#3f6fb0', 40]]) rect(c, x + dx - 2.5, y - 44 - h + 20, 5, h, col, 2);
     S('ellipse', { cx: x, cy: y + 3, rx: 24, ry: 5, fill: 'rgba(60,40,10,.18)' }, c); rect(c, x - 20, y - 44, 40, 46, '#6d7478', 5); for (let i = 0; i < 5; i++) S('path', { d: `M${x - 14 + i * 7} ${y - 38}v34`, stroke: 'rgba(255,255,255,.22)', 'stroke-width': 2 }, c); }
   { const c = g(), X0 = -900, X1 = -640, Z0 = 930, Z1 = 1090, T = 15;
