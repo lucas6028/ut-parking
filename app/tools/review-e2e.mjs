@@ -118,6 +118,24 @@ try {
 
   check('scene: the wall clock sits clear of the header', await js(`(() => { const c = document.querySelector('#world circle[r="54"]').getBoundingClientRect(), b = document.getElementById('topbar').getBoundingClientRect(); return c.top >= b.bottom; })()`), String(await js(`Math.round(document.querySelector('#world circle[r="54"]').getBoundingClientRect().top)`)));
 
+  // ---- the view behind the desk ----
+  const view = () => js(`[__rev.bg, document.querySelector('#views [aria-pressed=true]').dataset.bg, document.querySelectorAll('#world path[fill="#3a302c"]').length, document.querySelectorAll('#world path[fill="#8a6a45"]').length, !!document.querySelector('#in-hot'), document.querySelectorAll('#world linearGradient').length, !!document.querySelector('#world #win')].join('/')`);
+  check('view: the campus is behind the desk to begin with: the office wall and its window onto the university', (await view()) === 'campus/campus/0/0/true/0/true', await view());
+  await shot('r09a-campus.jpg');
+  await mouse('#views [data-bg="bali"]');
+  check('view: the switch at the bottom right changes it to Bali, with its three meru (3 + 7 + 5 roofs), and the desk is rebuilt', (await view()) === 'bali/bali/15/0/true/2/false', await view());
+  await shot('r09b-bali.jpg');
+  await mouse('#views [data-bg="maldives"]');
+  check('view: the switch at the bottom right and on to the Maldives, with four water villas', (await view()) === 'maldives/maldives/0/4/true/2/false', await view());
+  await shot('r09c-maldives.jpg');
+  await load();
+  check('view: the choice is remembered after a reload', (await view()) === 'maldives/maldives/0/4/true/2/false', await view());
+  await mouse('#in-hot'); await idle();
+  check('view: the switch is out of reach while a sheet is in hand', await js(`document.getElementById('views').inert && !!__rev.current`));
+  await key('Escape', 'Escape', 27); await idle();
+  await mouse('#views [data-bg="campus"]');
+  check('view: and back to the campus', (await view()) === 'campus/campus/0/0/true/0/true', await view());
+
   // ---- phone ----
   await js(`localStorage.clear()`);
   await viewport(390, 844, true);
