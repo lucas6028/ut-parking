@@ -104,6 +104,31 @@ h2 { font-size: 21px; }
 .list { width: min(560px, 100%); }
 .listfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 
+/* ---------- parking spaces ---------- */
+.intro .spotline { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 13.5px; padding-top: 12px; border-top: 1px solid var(--line); }
+.spotline .over { color: var(--bad); }
+.lots { display: grid; gap: 10px; margin: 0 0 6px; }
+.lot { display: flex; align-items: center; gap: 10px; }
+.lot label { flex: 1; font-weight: 700; }
+.stepper { display: inline-flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.stepper button { width: 40px; height: 40px; border: 0; background: #eef1f6; color: var(--ink); font-size: 20px; font-weight: 700; line-height: 1; }
+.stepper button:disabled { opacity: .4; }
+.stepper input { width: 64px; height: 40px; border: 0; border-radius: 0; padding: 0; text-align: center; font: inherit; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; background: #fff; color: var(--ink); appearance: textfield; -moz-appearance: textfield; }
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper input:disabled { color: var(--muted); background: #f6f7fa; }
+.stepper:focus-within { border-color: var(--brand); }
+#spots-err { display: block; min-height: 1.2em; margin: 0 0 8px; color: var(--bad); font-size: 13px; }
+.list h3 { font-size: 15px; margin: 6px 0 8px; }
+table.spots { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: 14px; }
+table.spots th, table.spots td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.spots thead th { font-size: 12.5px; color: var(--muted); }
+table.spots tbody th { white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.spots td b { display: block; }
+table.spots td small { color: var(--muted); font-size: 12px; }
+table.spots td.warn { background: #fff3d6; }
+table.spots td.bad { background: #fde7e4; }
+table.spots td.bad b { color: var(--bad); }
+
 @media (max-width: 1020px) {
   .review { flex-direction: column; justify-content: flex-start; align-items: center; padding: 14px 10px 40px; gap: 14px; }
   .panel { position: static; width: min(640px, 100%); }

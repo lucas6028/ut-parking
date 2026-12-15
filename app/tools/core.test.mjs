@@ -168,3 +168,36 @@ test('works for the visit when storage is blocked', () => {
   } finally { Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true }); }
 });
 test('text is escaped', () => { assert.equal(U.esc('<b a="1">&\'</b>'), '&lt;b a=&quot;1&quot;&gt;&amp;&#39;&lt;/b&gt;'); });
+
+test('parking spaces: totals, what is left, and the check a reviewer sees', () => {
+  const S = U.store, now = at(2026, 12, 14);
+  assert.deepEqual(S.capacity(), U.DEFAULT_SPOTS);
+  assert.equal(S.setCapacity('博愛校區', 2), 2);
+  assert.equal(S.setCapacity('博愛校區', '3'), 3);                                       // typed into the number box
+  for (const bad of [-1, 1.5, 1000, '', 'abc', null]) assert.equal(S.setCapacity('博愛校區', bad), null);
+  assert.equal(S.setCapacity('校本部', 5), null);
+  assert.equal(fresh().store.capacity()['博愛校區'], 3);                                 // survives a reload
+  assert.equal(S.capacity()['天母校區'], U.DEFAULT_SPOTS['天母校區']);
+
+  const a = S.submit(form({ date: '2099-01-05', dateEnd: '2099-01-06', guests: [guest(), guest({ plate: 'XYZ-5678' })] }), 'u', now);
+  assert.deepEqual(S.days(a), ['2099-01-05', '2099-01-06']);
+  assert.deepEqual(S.spots('博愛校區', '2099-01-05'), { total: 3, used: 0, pending: 2, left: 3 });   // waiting cars do not take a space yet
+  S.decide(a.id, 'head', 'approve'); S.decide(a.id, 'office', 'approve');
+  assert.deepEqual(S.spots('博愛校區', '2099-01-06'), { total: 3, used: 2, pending: 0, left: 1 });
+  assert.equal(S.spots('博愛校區', '2099-01-07').left, 3);
+  assert.equal(S.spots('天母校區', '2099-01-05').used, 0);
+  assert.equal(S.spots('博愛校區', '2099-01-05', a.id).left, 3);
+  assert.deepEqual(S.spotDays('2099-01-01').map((d) => [d.date, d.campus['博愛校區'].left]), [['2099-01-05', 1], ['2099-01-06', 1]]);
+
+  const b = S.submit(form({ date: '2099-01-06', guests: [guest({ plate: 'AAA-1111' }), guest({ plate: 'BBB-2222' })] }), 'u', now);
+  const spot = (id) => S.checks(S.get(id)).find((c) => c.key === 'spots');
+  assert.equal(spot(b.id).ok, false);
+  assert.match(spot(b.id).text, /01\/06 剩 1 格.*需 2 格/);
+  assert.equal(spot(a.id).ok, true);                                                    // an application does not crowd itself out
+  S.setCapacity('博愛校區', 4);
+  assert.equal(spot(b.id).ok, true);
+  S.setCapacity('博愛校區', 1);
+  assert.equal(S.spots('博愛校區', '2099-01-05').left, -1);                              // lowered below what is already approved
+  S.undo(a.id, 'office');
+  assert.equal(S.spots('博愛校區', '2099-01-05').left, 1);
+});

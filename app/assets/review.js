@@ -349,12 +349,19 @@ function refresh() {
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
       <h1>桌上有 ${q.length} 件申請${role.todo}</h1>
       <p>點左邊那疊文件，最上面一張會拿到面前。看完後蓋章或退回，文件就移到右邊的「已處理」。</p>
+      ${spotLine()}
       <button class="btn" id="btn-open" type="button">拿起最上面一件 →</button>` : `
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
       <h1>待審的都處理完了</h1>
       <p>${done.length ? `右邊的匣子裡有 ${done.length} 件已處理，可以點開查看或撤回。` : '這個身分目前沒有文件要看。'}${queue(other).length ? `另一個身分還有 ${queue(other).length} 件。` : ''}</p>
+      ${spotLine()}
       <button class="btn ghost" id="btn-switch" type="button">換成${esc(ROLES[other].name)}</button>`;
   pill.textContent = q.length ? `待審 ${q.length} 件 · 點左邊的文件堆，或按 Enter 拿起最上面一件` : `沒有待審文件 · 已處理 ${done.length} 件`;
+}
+// the campuses' temporary spaces at a glance; the button opens the sheet where 事務組 changes them
+function spotLine() {
+  const cap = store.capacity(), over = store.spotDays().filter((d) => UTP.CAMPUSES.some((c) => d.campus[c].left < 0)).length;
+  return `<p class="spotline"><span>臨時車位：${UTP.CAMPUSES.map((c) => `${esc(c.replace('校區', ''))} ${cap[c]} 格`).join(' · ')}${over ? `<strong class="over">　${over} 天超額</strong>` : ''}</span><button class="linkbtn" id="btn-spots" type="button">${rstate.role === 'office' ? '管理車位' : '查看車位'}</button></p>`;
 }
 function setRole(r) { if (current || busy || !ROLES[r] || r === rstate.role) return; rstate.role = r; store.setRole(r); refresh(); }
 function lockDesk(on) { for (const el of [$('#stage'), intro, pill, $('#topbar'), $('#views')]) el.inert = on; }
@@ -491,19 +498,59 @@ outbox.addEventListener('click', (e) => {
   else if (b.id === 'btn-reset') { store.resetDemo(); closeOut(); }
 });
 
+/* ---------- parking spaces ----------
+   How many temporary spaces each campus has, and what is left on the days that have cars booked. The numbers and the
+   counting live in assets/core.js; 事務組 changes the totals here, the unit head can only look. */
+const spotsBox = $('#spots'), spotsCard = $('#spotscard');
+const mmdd = (d) => { const x = UTP.parseYmd(d); return `${d.slice(5).replace('-', '/')}（${'日一二三四五六'[x.getDay()]}）`; };
+function renderSpots(msg = '') {
+  const can = rstate.role === 'office', cap = store.capacity(), days = store.spotDays(), keep = document.activeElement?.id;
+  const cell = (s) => {
+    const tone = s.left < 0 ? 'bad' : s.left < s.pending ? 'warn' : '';
+    return `<td class="${tone}"><b>${s.left < 0 ? `超額 ${-s.left} 格` : `剩 ${s.left} 格`}</b><small>已核准 ${s.used} 輛${s.pending ? ` · 審核中 ${s.pending} 輛` : ''}</small></td>`;
+  };
+  spotsCard.innerHTML = `
+    <p class="eyebrow">${esc(ROLES[rstate.role].name)} · 臨時車位</p>
+    <h2 id="spots-title" tabindex="-1">各校區的臨時車位</h2>
+    <p>${can ? '調整每個校區開放給貴賓的車位數。完成車牌建檔的申請，每輛車在活動當天佔一格。' : '車位數由事務組調整；單位主管只能查看。'}</p>
+    <div class="lots">${UTP.CAMPUSES.map((c, i) => `
+      <div class="lot"><label for="cap-${i}">${esc(c)}</label>
+        <span class="stepper"><button type="button" id="cap-${i}-down" data-step="-1" data-campus="${esc(c)}" aria-label="${esc(c)}減少一格"${can && cap[c] > 0 ? '' : ' disabled'}>−</button><input id="cap-${i}" type="number" inputmode="numeric" min="0" max="999" step="1" value="${cap[c]}" data-campus="${esc(c)}"${can ? '' : ' disabled'}><button type="button" id="cap-${i}-up" data-step="1" data-campus="${esc(c)}" aria-label="${esc(c)}增加一格"${can && cap[c] < 999 ? '' : ' disabled'}>＋</button></span><span class="unit">格</span></div>`).join('')}</div>
+    <p class="err" id="spots-err" role="alert">${esc(msg)}</p>
+    <h3>接下來有車的日子</h3>
+    ${days.length ? `<table class="spots"><thead><tr><th scope="col">日期</th>${UTP.CAMPUSES.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>
+      ${days.map((d) => `<tr><th scope="row">${mmdd(d.date)}</th>${UTP.CAMPUSES.map((c) => cell(d.campus[c])).join('')}</tr>`).join('')}</tbody></table>
+    <p class="fine">沒列出的日子還沒有申請，車位全空。審核中的車還沒佔位，黃底表示全部核准後會不夠。</p>` : '<p class="note">今天以後還沒有任何申請，車位全空。</p>'}
+    <div class="listfoot"><button class="btn small" id="btn-spots-close" type="button">回到桌面</button></div>`;
+  if (keep && /^cap-/.test(keep)) { const el = document.getElementById(keep); (el && !el.disabled ? el : $('#spots-title')).focus({ preventScroll: true }); }   // redrawn under the reviewer's hands: keep their place
+}
+function openSpots() { if (busy || current || !outbox.hidden) return; renderSpots(); spotsBox.hidden = false; lockDesk(true); $('#spots-title').focus({ preventScroll: true }); }
+function closeSpots() { if (spotsBox.hidden) return; spotsBox.hidden = true; lockDesk(false); refresh(); ($('#btn-spots') || dyn.inbox.el).focus({ preventScroll: true }); }
+function setSpots(campus, n) {                   // the store tells every listener, which redraws this sheet
+  if (rstate.role !== 'office') return;
+  if (store.setCapacity(campus, n) === null) renderSpots('請輸入 0 到 999 的整數');
+}
+spotsBox.addEventListener('click', (e) => {
+  if (e.target === spotsBox) return closeSpots();
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.step) setSpots(b.dataset.campus, store.capacity()[b.dataset.campus] + Number(b.dataset.step));
+  else if (b.id === 'btn-spots-close') closeSpots();
+});
+spotsBox.addEventListener('change', (e) => { if (e.target.dataset.campus) setSpots(e.target.dataset.campus, e.target.value); });
+
 /* ---------- wiring ---------- */
-intro.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btn-open') openTop(); else if (b.id === 'btn-switch') { setRole(rstate.role === 'office' ? 'head' : 'office'); ($('#btn-open') || $('#btn-switch'))?.focus(); } });
+intro.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btn-spots') openSpots(); else if (b.id === 'btn-open') openTop(); else if (b.id === 'btn-switch') { setRole(rstate.role === 'office' ? 'head' : 'office'); ($('#btn-open') || $('#btn-switch'))?.focus(); } });
 $('#topbar').addEventListener('click', (e) => { const b = e.target.closest('[data-role]'); if (b) setRole(b.dataset.role); });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (current) close('back'); else closeOut(); }
-  else if (e.key === 'Enter' && !current && outbox.hidden && (document.activeElement === document.body || !document.activeElement)) openTop();
+  if (e.key === 'Escape') { if (current) close('back'); else if (!spotsBox.hidden) closeSpots(); else closeOut(); }
+  else if (e.key === 'Enter' && !current && outbox.hidden && spotsBox.hidden && (document.activeElement === document.body || !document.activeElement)) openTop();
 });
 $('#views').addEventListener('click', (e) => { const b = e.target.closest('[data-bg]'); if (b) setBg(b.dataset.bg); });
 addEventListener('resize', fit);
 mobileMQ.addEventListener('change', buildScene);
-store.onChange(() => { if (!current && !busy && outbox.hidden) refresh(); });      // a new application sent from another tab lands on the desk
+store.onChange(() => { if (!spotsBox.hidden) { renderSpots(); refresh(); } else if (!current && !busy && outbox.hidden) refresh(); });      // a new application sent from another tab lands on the desk
 setInterval(drawClock, 20000);
 buildScene(); setBg(bg);
 
-window.__rev = { get role() { return rstate.role; }, get bg() { return bg; }, get current() { return current?.id ?? null; }, get busy() { return busy; }, queue: (r) => queue(r).map((x) => x.id), processed: (r) => processed(r).map((x) => x.id), record: (id) => records().find((r) => r.id === id), checks: (id) => checks(records().find((r) => r.id === id)), leadDays, setRole };
+window.__rev = { get role() { return rstate.role; }, get bg() { return bg; }, get current() { return current?.id ?? null; }, get busy() { return busy; }, queue: (r) => queue(r).map((x) => x.id), processed: (r) => processed(r).map((x) => x.id), record: (id) => records().find((r) => r.id === id), checks: (id) => checks(records().find((r) => r.id === id)), leadDays, setRole, capacity: () => store.capacity(), spots: (c, d) => store.spots(c, d) };
 UTP.ui.header('review.html');

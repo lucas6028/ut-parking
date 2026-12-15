@@ -50,6 +50,9 @@
   const blankGuest = () => ({ plate: '', name: '', phone: '', from: '', to: '', overnight: false });
   const blankForm = () => ({ unit: '', applicant: '', email: '', campus: '', date: '', dateEnd: '', event: '', guests: [blankGuest()], agree: false });
   const CAMPUSES = ['博愛校區', '天母校區'];
+  // Temporary spaces each campus sets aside for guests until 事務組 changes the number on the reviewer's desk.
+  // Placeholder figures, not the school's real ones.
+  const DEFAULT_SPOTS = { '博愛校區': 20, '天母校區': 30 }, MAX_SPOTS = 999;
   const shortDate = (s) => s.slice(5).replace('-', '/');
   // V[key](value, form, min): min is the earliest event date allowed, which depends on when the application was filed
   const V = {
@@ -111,7 +114,8 @@
   function load() {
     let s = readJSON(KEY, null);
     if (!s || typeof s !== 'object') { s = migrate(); if (s.records.length || Object.keys(s.seeds).length) writeJSON(KEY, s); }
-    return { records: Array.isArray(s.records) ? s.records.filter(validRec) : [], seeds: s.seeds && typeof s.seeds === 'object' ? s.seeds : {}, later: Array.isArray(s.later) ? s.later : [], role: ROLES[s.role] ? s.role : 'office' };
+    return { records: Array.isArray(s.records) ? s.records.filter(validRec) : [], seeds: s.seeds && typeof s.seeds === 'object' ? s.seeds : {}, later: Array.isArray(s.later) ? s.later : [], role: ROLES[s.role] ? s.role : 'office',
+      capacity: s.capacity && typeof s.capacity === 'object' ? s.capacity : {} };
   }
 
   // Demo applications, dated relative to today so they always look current. Three wait for 事務組 (one clean, two with
@@ -225,6 +229,46 @@
     setLater(id) { const s = load(); s.later = [...s.later.filter((x) => x !== id), id]; writeJSON(KEY, s); },
     role() { return load().role; },
     setRole(role) { if (!ROLES[role]) return; const s = load(); s.role = role; writeJSON(KEY, s); },
+
+    /* ----- parking spaces -----
+       Each campus has a number of temporary spaces, set by 事務組. One guest car takes one space on every day of its
+       application. Only applications that are fully approved take a space; ones still being signed off are counted
+       separately so a reviewer can see what is coming. */
+    capacity() {
+      const c = load().capacity, ok = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_SPOTS;
+      return Object.fromEntries(CAMPUSES.map((k) => [k, ok(c[k]) ? c[k] : DEFAULT_SPOTS[k]]));
+    },
+    /** Set how many temporary spaces a campus has. Returns the stored number, or null when it is not a campus or a whole number from 0 to 999. */
+    setCapacity(campus, n) {
+      const v = typeof n === 'string' && n.trim() !== '' ? Number(n) : n;
+      if (!CAMPUSES.includes(campus) || !Number.isInteger(v) || v < 0 || v > MAX_SPOTS) return null;
+      const s = load(); s.capacity = { ...s.capacity, [campus]: v }; writeJSON(KEY, s); changed();
+      return v;
+    },
+    /** Every day an application covers, as YYYY-MM-DD. */
+    days(rec) {
+      if (!rec || !/^\d{4}-\d{2}-\d{2}$/.test(rec.date || '')) return [];
+      const out = [], end = rec.dateEnd && rec.dateEnd > rec.date ? rec.dateEnd : rec.date;
+      for (const d = parseYmd(rec.date); out.length < 366 && ymd(d) <= end; d.setDate(d.getDate() + 1)) out.push(ymd(d));
+      return out;
+    },
+    /** Spaces of one campus on one day: total, used (approved cars), pending (cars still being signed off), left.
+        `exceptId` leaves one application out, to ask what is left for it. */
+    spots(campus, date, exceptId = null, list = store.all()) {
+      const total = store.capacity()[campus] ?? 0;
+      let used = 0, pending = 0;
+      for (const r of list) {
+        if (r.id === exceptId || r.campus !== campus || r.withdrawn || r.returned || !store.days(r).includes(date)) continue;
+        if (r.stage >= STAGES.length) used += r.guests.length; else pending += r.guests.length;
+      }
+      return { total, used, pending, left: total - used };
+    },
+    /** Days from `from` on that have any car booked or waiting, with both campuses' numbers. */
+    spotDays(from = ymd(new Date()), limit = 14) {
+      const list = store.all().filter((r) => !r.withdrawn && !r.returned);
+      const days = [...new Set(list.flatMap((r) => store.days(r)))].filter((d) => d >= from).sort().slice(0, limit);
+      return days.map((date) => ({ date, campus: Object.fromEntries(CAMPUSES.map((c) => [c, store.spots(c, date, null, list)])) }));
+    },
     resetDemo() { const s = load(); s.seeds = {}; s.later = []; writeJSON(KEY, s); changed(); },
     /** What a reviewer would otherwise check by eye. */
     checks(rec) {
@@ -241,6 +285,12 @@
       const clash = [];
       for (const o of store.all()) if (o.id !== rec.id && o.date === rec.date && !o.returned && !o.withdrawn) for (const x of g) if (o.guests.some((y) => normPlate(y.plate) === normPlate(x.plate))) clash.push([x.plate, o.id]);
       if (clash.length) out.push({ ok: false, plates: clash.map((c) => c[0]), text: `同一天已有其他申請使用相同車號：${clash.map((c) => `${c[0]}（${c[1]}）`).join('、')}` });
+      if (CAMPUSES.includes(rec.campus) && g.length) {       // enough spaces on every day it covers, not counting itself
+        const all = store.all(), per = store.days(rec).map((d) => [d, store.spots(rec.campus, d, rec.id, all).left]);
+        const short = per.filter(([, left]) => left < g.length);
+        if (short.length) out.push({ ok: false, key: 'spots', text: `${rec.campus}車位不足：${short.map(([d, left]) => `${shortDate(d)} 剩 ${Math.max(0, left)} 格`).join('、')}，本件需 ${g.length} 格` });
+        else if (per.length) out.push({ ok: true, key: 'spots', text: `${rec.campus}車位足夠：本件 ${g.length} 輛，當日剩 ${Math.min(...per.map((p) => p[1]))} 格` });
+      }
       return out;
     },
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
@@ -327,5 +377,5 @@
   };
 
   return { esc, pad, ymd, parseYmd, roc, stamp, HOLIDAYS, isWorkday, addWorkdays, filedOn, minDate, leadDays, dateRange, LEAD,
-    normPlate, plateOK, blankGuest, blankForm, CAMPUSES, V, VG, FORM_KEYS, guestOK, formOK, STAGES, ROLES, statusOf, seeds, store, session, profile, ui, KEY };
+    normPlate, plateOK, blankGuest, blankForm, CAMPUSES, DEFAULT_SPOTS, V, VG, FORM_KEYS, guestOK, formOK, STAGES, ROLES, statusOf, seeds, store, session, profile, ui, KEY };
 });

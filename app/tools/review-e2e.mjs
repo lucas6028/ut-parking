@@ -136,6 +136,32 @@ try {
   await mouse('#views [data-bg="campus"]');
   check('view: and back to the campus', (await view()) === 'campus/campus/0/0/true/0/true', await view());
 
+  // ---- parking spaces ----
+  await js(`localStorage.clear()`); await load();
+  const cap = () => rev(`__rev.capacity()`);
+  const setCap = (i, v) => js(`(() => { const el = document.getElementById('cap-${i}'); el.focus(); el.value = ${JSON.stringify(String(v))}; el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  check('spots: the desk card shows each campus total', (await js(`document.querySelector('.spotline').textContent`)).includes('博愛 20 格') && same(await cap(), { '博愛校區': 20, '天母校區': 30 }), await js(`document.querySelector('.spotline').textContent`));
+  await mouse('#btn-spots');
+  check('spots: the sheet opens with the heading focused and the desk out of reach', await js(`!document.getElementById('spots').hidden && document.activeElement.id === 'spots-title' && document.getElementById('stage').inert`));
+  check('spots: every day with cars is listed, demo cars still being signed off', (await js(`document.querySelectorAll('table.spots tbody tr').length`)) === 5 && (await js(`document.querySelector('table.spots').textContent`)).includes('審核中 3 輛'), await js(`document.querySelector('table.spots').textContent`));
+  await shot('r13-spots.jpg');
+  await mouse('#cap-0-down');
+  check('spots: − takes one space off and keeps the focus on the button', (await cap())['博愛校區'] === 19 && await js(`document.getElementById('cap-0').value === '19' && document.activeElement.id === 'cap-0-down'`));
+  await setCap(0, 2);
+  check('spots: typing a total stores it, and a day that would overflow once approved is marked', (await cap())['博愛校區'] === 2 && (await js(`document.querySelectorAll('table.spots td.warn').length`)) === 1);
+  await setCap(0, -5);
+  check('spots: a number that is not a count is refused with a message', (await cap())['博愛校區'] === 2 && (await js(`document.getElementById('spots-err').textContent`)).length > 0 && await js(`document.getElementById('cap-0').value === '2'`));
+  const c102s = (await rev(`__rev.checks('UT-DEMO-102')`)).find((c) => c.key === 'spots');
+  check('spots: the application that no longer fits is flagged for the reviewer', c102s && !c102s.ok, c102s && c102s.text);
+  await shot('r14-spots-tight.jpg');
+  await key('Escape', 'Escape', 27);
+  check('spots: Escape closes it and the desk card shows the new total', await js(`document.getElementById('spots').hidden && !document.getElementById('stage').inert && document.querySelector('.spotline').textContent.includes('博愛 2 格')`));
+  await load();
+  check('spots: the total is remembered after a reload', (await cap())['博愛校區'] === 2);
+  await mouse('#topbar [data-role="head"]'); await mouse('#btn-spots');
+  check('spots: the unit head can look but not change', await js(`[...document.querySelectorAll('#spots input, #spots .stepper button')].every((el) => el.disabled)`));
+  await mouse('#btn-spots-close');
+
   // ---- phone ----
   await js(`localStorage.clear()`);
   await viewport(390, 844, true);
