@@ -1,51 +1,13 @@
-// End-to-end check of the scroll POC in headless Edge over the DevTools protocol (no packages needed).
+// End-to-end check of the drive-through application page in headless Edge.
 // usage: node tools/apply-e2e.mjs [outDir]      → prints PASS/FAIL per check, writes screenshots to outDir
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { open, pageUrl, sleep } from './cdp.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const BASE = pathToFileURL(path.join(here, '..', 'apply.html')).href;
-const OUT = path.resolve(process.argv[2] || path.join(here, '..', 'shots'));
-fs.mkdirSync(OUT, { recursive: true });
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PORT = 9344;
-const prof = fs.mkdtempSync(path.join(process.env.TEMP || OUT, 'utp-e2e-'));
-const proc = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--window-size=1280,860',
-  '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const results = [], problems = [];
-const check = (name, ok, info = '') => { process.stderr.write(ok ? '.' : 'F'); results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' — ' + info : ''}`); };
-
-let ws, id = 0; const pending = new Map();
-async function connect() {
-  let list;
-  for (let i = 0; i < 80 && !list; i++) { try { list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); } catch { await sleep(250); } }
-  ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
-  ws.onmessage = (m) => {
-    const d = JSON.parse(m.data);
-    if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); return; }
-    if (d.method === 'Runtime.exceptionThrown') problems.push('exception: ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
-    if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type) && !String(d.params.args[0]?.value).includes('build/three.min.js" are deprecated')) problems.push(`console.${d.params.type}: ` + d.params.args.map((a) => a.value ?? a.description).join(' '));
-    if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') problems.push('log: ' + d.params.entry.text);
-  };
-}
-const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
-async function js(expr) {
-  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
-  if (r.result?.exceptionDetails) throw new Error(expr.slice(0, 80) + ' → ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
-  return r.result?.result?.value;
-}
-async function until(expr, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await js(expr)) return true; await sleep(100); } return false; }
-const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); if (!r.result) throw new Error('screenshot ' + name + ': ' + JSON.stringify(r.error)); fs.writeFileSync(path.join(OUT, name), Buffer.from(r.result.data, 'base64')); };
-const viewport = (w, h, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
+const BASE = pageUrl('apply.html');
+const { results, check, send, js, until, shot, viewport, setVal, click, finish } = await open({ port: 9344, tag: 'apply' });
 const load = async () => { await send('Page.navigate', { url: BASE }); await until(`document.readyState === 'complete' && !!window.__poc`); await sleep(300); };
 const type = (text) => send('Input.insertText', { text });
 const key = async (k, code, vk) => { for (const t of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: k, code, windowsVirtualKeyCode: vk, text: t === 'keyDown' && k.length === 1 ? k : undefined }); };
 const enter = async () => { for (const t of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); };
-const setVal = (sel, v) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); el.focus(); el.value = ${JSON.stringify(v)}; el.dispatchEvent(new Event('input', { bubbles: true })); return el.value; })()`);
 // Headless Edge drops to ~4 frames/s while a text field has focus (measured; real Chrome stays at 145 fps), which stalls
 // smooth scrolling. So let go of the field while waiting for the scroll and the car to come to rest, then give focus back.
 const settle = async () => {
@@ -56,7 +18,18 @@ const settle = async () => {
   await js(`window.__held?.focus({ preventScroll: true })`);
   return ok;
 };
-const bottom = async () => { await js(`scrollTo(0, document.documentElement.scrollHeight)`); await settle(); };
+// Scroll to the end of the page, then try once more: if the page grew in the meantime (a card still laying out), the
+// second jump moves further and we go again. Counted, so the report says whether that ever happens.
+let rescrolls = 0;
+const bottom = async () => {
+  for (let i = 0; i < 4; i++) {
+    const y0 = i ? await js(`scrollY`) : -1;
+    await js(`scrollTo(0, document.documentElement.scrollHeight)`); const t0 = Date.now(), ok = await settle();
+    if (!ok) results.push('INFO car did not come to rest: ' + await js(`JSON.stringify({ ms: ${'${Date.now() - t0}'}, cur: Math.round(__poc.cur), target: Math.round(__poc.target), y: scrollY, pendingY: __poc.pendingY, hidden: document.hidden, vis: document.visibilityState, focus: document.hasFocus(), raf: new Promise((r) => { const t = performance.now(); requestAnimationFrame(() => r(Math.round(performance.now() - t))); setTimeout(() => r('no frame in 3 s'), 3000); }) })`.replace('raf: new', 'raf: 0, x: new')) );
+    if (i && (await js(`scrollY`)) <= y0 + 2) return;
+    if (i) rescrolls++;
+  }
+};
 const fps = (label) => js(`new Promise(r => { let n = 0; const t0 = performance.now(), H = document.documentElement.scrollHeight - innerHeight; (function f() { n++; const t = (performance.now() - t0) / 1500; scrollTo(0, H * Math.min(1, t)); if (t < 1) requestAnimationFrame(f); else r(Math.round(n / 1.5)); })(); })`);
 const secs = () => js(`[...document.querySelectorAll('.step')].map(s => s.dataset.id).join(',')`);
 const active = () => js(`document.activeElement.id`);
@@ -64,23 +37,15 @@ const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
 const carXY = () => js(`(() => { const m = document.querySelector('#world > g:last-child').getAttribute('transform').match(/translate\\(([-\\d.]+) ([-\\d.]+)\\)/); return [+m[1], +m[2]]; })()`);
 
 try {
-  await connect();
-  await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
-  await send('Emulation.setFocusEmulationEnabled', { enabled: true }); await send('Page.bringToFront');
-  await viewport(1280, 860);
   await load();
   const P = await js(`({ STN: __poc.STN, total: __poc.total, MIN: __poc.MIN_DATE })`);
 
   check('boot: only hero + login exist', (await secs()) === 'hero,login', await secs());
+  check('boot: the opening card gives the earliest event date, today plus two working days', await js(`(() => { const d = UTP.parseYmd(UTP.minDate()); return document.getElementById('earliest').textContent.includes((d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'); })()`), await js(`document.getElementById('earliest').textContent`));
   check('boot: car at start', near(await js(`__poc.cur`), P.STN.hero));
-  check('map: top view is the default', await js(`!__poc.pov.on && !document.body.classList.contains('pov') && document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
+  check('map: fills the window', await js(`document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
   check('map: detailed vector map is drawn (windowed walls, lane lines, traffic, scale bar)', await js(`document.querySelectorAll('#world use').length > 300 && ['v-scooter', 'v-bus', 'v-taxi', 'v-scooter-p'].every((id) => document.querySelector('#world use[href="#' + id + '"]')) && document.querySelectorAll('#world path[stroke-dasharray]').length > 40 && document.querySelectorAll('#world path').length > 1500 && Math.abs(document.querySelector('#scalebar .bar').getBoundingClientRect().width - 20 * 12 * innerHeight / 1050) < 1.5`), await js(`[document.querySelectorAll('#world use').length, document.querySelectorAll('#world path').length, document.querySelectorAll('#world *').length].join('/')`));
   await shot('01-hero.jpg');
-  await js(`document.getElementById('btn-view').click()`);
-  check('pov: button switches to first-person and draws the scene', await js(`__poc.pov.on && document.body.classList.contains('pov') && __poc.pov.triangles > 5000 && document.getElementById('scene').getBoundingClientRect().width === 200`), String(await js(`__poc.pov.triangles`)));
-  await shot('01b-hero-pov.jpg');
-  await js(`document.getElementById('btn-view').click()`);
-  check('pov: button switches back to the full map', await js(`!__poc.pov.on && document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
 
   // buttons as an alternative to scrolling
   await js(`document.querySelector('[data-nav=start]').click()`); await settle();
@@ -110,6 +75,7 @@ try {
   check('login: Enter moves to password', (await active()) === 'f-password');
   await type('demo1234'); await enter();
   check('login: choose step appears', (await secs()) === 'hero,login,choose');
+  check('login: the header shows the account straight away', (await js(`document.querySelector('#navmenu .acct')?.textContent || ''`)).includes('sport-office'));
   check('login: barrier opens', await until(`__poc.barrier === 1`));
   check('login: password not kept in the field', (await js(`document.getElementById('f-password').value`)) === '');
   check('buttons: 進入校園 appears after login', await js(`!document.querySelector('#s-login [data-nav=next]').hidden`));
@@ -172,16 +138,12 @@ try {
   await js(`document.getElementById('btn-submit').click()`); await settle();
   const recId = await js(`__poc.state.submitted && __poc.state.submitted.id`);
   check('submit: done step shows an application number', (await secs()).endsWith('confirm,done') && /^UT-\d{8}-\d{3}$/.test(recId || ''), recId);
-  check('submit: record stored in this browser', await js(`JSON.parse(localStorage.getItem('utp-scroll-poc-v1'))[0].guests.length === 2`));
+  check('submit: record stored in the shared store under the signed-in account', await js(`(() => { const r = UTP.store.all()[0]; return r.guests.length === 2 && r.user === 'sport-office' && r.stage === 1 && r.log[0].action === 'submit'; })()`));
   check('submit: form is locked afterwards', await js(`document.getElementById('f-unit').disabled && document.getElementById('g-0-plate').disabled`));
   const xy = await carXY();
   check('submit: car is at the mapped parking entrance (stops at 108 m E, 60.5 m S of origin, 4.5 m short of it)', near(await js(`__poc.cur`), P.total.apply) && near(xy[0], 108 * 12, 3) && near(xy[1], 60.5 * 12, 3), xy.join(','));
   await sleep(600);
   await shot('08-parked.jpg');
-  await js(`document.getElementById('btn-view').click()`);
-  const cam = await js(`[__poc.pov.camera.position.x, __poc.pov.camera.position.y, __poc.pov.camera.position.z]`);
-  check('pov: camera sits at the car, at eye height', near(cam[0], 108, 0.3) && near(cam[1], 1.25, 0.01) && near(cam[2], 60.5, 0.3), cam.map((v) => v.toFixed(1)).join(','));
-  await js(`document.getElementById('btn-view').click()`);
 
   await js(`document.getElementById('btn-track').click()`); await settle();
   check('search: route switches to the office', (await secs()) === 'hero,login,choose,search' && near(await js(`__poc.cur`), P.total.search), `${await secs()} ${await js(`__poc.cur`)}`);
@@ -200,6 +162,37 @@ try {
   results.push(`INFO scripted full-route scroll: ${f1} frames/s in headless Edge (not a pass/fail: headless frame pacing is erratic; measure in a real browser)`);
   check('desktop: no horizontal scroll', await js(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`));
 
+  // ---- back on the page later: the session, remembered details and the extras of this page ----
+  await load();
+  check('session: still signed in after a reload, the barrier is already up', (await secs()) === 'hero,login,choose' && (await js(`__poc.state.user`)) === 'sport-office' && (await js(`document.querySelector('#s-login h2').textContent`)).includes('已登入') && await until(`__poc.barrier === 1`));
+  check('header: mark and name, the four pages as links in the bar with this one marked, and the signed-in account', await js(`(() => { const a = [...document.querySelectorAll('#navmenu a')]; return a.length === 4 && a.every((x) => x.getBoundingClientRect().width > 0) && document.querySelector('#navmenu a[aria-current=page]').getAttribute('href') === 'apply.html' && document.querySelector('#navmenu .acct').textContent.includes('sport-office') && getComputedStyle(document.querySelector('.navbtn')).display === 'none' && document.querySelector('.brand .mark').naturalWidth > 0 && document.querySelector('.brand small').textContent === '臺北市立大學' && document.querySelector('#s-hero .eyebrow').textContent.includes('非學校官方') && !document.querySelector('.topbar .viewbtn') && document.querySelectorAll('.viewtools .viewbtn').length === 2; })()`));
+  await click('.sw[data-colour=blue]');
+  check('car colour: a swatch repaints the car and is remembered', await js(`getComputedStyle(document.getElementById('hero-car')).getPropertyValue('--car').trim() === '#1f5fa8' && localStorage.getItem('utp-car') === 'blue' && document.querySelector('.sw[data-colour=blue]').getAttribute('aria-checked') === 'true'`));
+  await click('#btn-night');
+  check('night: the button darkens the map and turns the headlights on', await js(`document.body.classList.contains('night') && document.body.classList.contains('lights') && document.getElementById('btn-night').title === '切換為日間' && !!document.querySelector('#btn-night svg') && document.getElementById('btn-night').getAttribute('aria-label') === '夜間' && getComputedStyle(document.querySelector('#hero-car .beam')).display !== 'none'`));
+  await shot('09b-night.jpg');
+  await click('#btn-night'); await click('#btn-sound');
+  check('sound: the button switches it off', await js(`document.getElementById('btn-sound').title === '音效：關' && document.querySelectorAll('#btn-sound svg path').length === 4 && document.getElementById('btn-sound').getAttribute('aria-pressed') === 'false' && !document.body.classList.contains('night')`));
+  await click('#btn-apply'); await settle();
+  check('remembered details: unit, name and email are filled in, so the next step is already open', (await js(`document.getElementById('f-unit').value`)) === '體育學系' && (await js(`document.getElementById('f-email').value`)) === 'wang@utaipei.edu.tw' && (await secs()) === 'hero,login,choose,unit,event');
+  check('holidays: the earliest date is a working day outside the holiday list', await js(`(() => { const d = UTP.parseYmd(__poc.MIN_DATE); return UTP.isWorkday(d) && !__poc.HOLIDAYS.has(__poc.MIN_DATE) && __poc.HOLIDAYS.has('2026-12-25'); })()`), P.MIN);
+  await js(`document.getElementById('campus-tianmu').click()`);
+  check('campus: choosing 天母 explains that the map stays on 博愛', await js(`!document.getElementById('tianmu-note').hidden`));
+  await setVal('#f-date', '2099-03-10'); await setVal('#f-dateEnd', '2099-03-09'); await js(`document.getElementById('f-dateEnd').dispatchEvent(new FocusEvent('focusout', { bubbles: true }))`); await setVal('#f-event', '研討會');
+  check('multi-day: an end date before the start keeps the step locked and says why', (await secs()).endsWith('event') && (await js(`document.querySelector('#f-dateEnd').closest('.field').querySelector('.err').textContent`)).includes('結束日期'));
+  await setVal('#f-dateEnd', '2099-03-11');
+  check('multi-day: a valid end date opens the guest list', (await secs()).endsWith('event,guests'));
+  await setVal('#g-0-plate', 'NIGHT-01'); await setVal('#g-0-name', '夜間講者'); await setVal('#g-0-phone', '02-23113040'); await setVal('#g-0-from', '22:00'); await setVal('#g-0-to', '06:00');
+  check('overnight: leaving before arriving is refused until the overnight box is ticked', (await secs()).endsWith('guests'));
+  await click('#g-0-overnight');
+  check('overnight: ticking it opens the confirm step, and the summary says so', (await secs()).endsWith('guests,confirm') && (await js(`document.getElementById('summary').textContent`)).includes('隔日') && (await js(`document.getElementById('summary').textContent`)).includes('2099-03-10 ～ 2099-03-11'));
+  await click('#f-agree'); await click('#btn-submit'); await settle();
+  check('second barrier: the car park barrier lifts once the application is sent', await until(`document.querySelector('#s-done') && __poc.state.submitted.dateEnd === '2099-03-11' && __poc.state.submitted.guests[0].overnight === true`) && await js(`document.getElementById('link-status').getAttribute('href') === 'status.html'`));
+  check('both sides: the reviewer side is one click away in the bar, and the sent card links straight to this application on the desk', await js(`(() => { const r = document.querySelector('#navmenu a[href="review.html"]'); return r.getBoundingClientRect().width > 0 && document.getElementById('link-review').getAttribute('href') === 'review.html?id=' + __poc.state.submitted.id; })()`));
+  await js(`UTP.store.decide(__poc.state.submitted.id, 'head', 'return', '請補活動公文')`); await sleep(100);
+  check('live status: a return made at the reviewer\'s desk shows on the done card with the reason and a way to fix it', await js(`(() => { const t = document.getElementById('done-chain'); return t.textContent.includes('請補活動公文') && t.querySelector('.chain .stop') && t.querySelector('a[href^="form.html?edit="]'); })()`));
+  await js(`UTP.session.signOut()`);
+
   // phone-sized viewport
   await viewport(390, 800, true); await load();
   check('mobile: no horizontal scroll', await js(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`));
@@ -214,16 +207,8 @@ try {
   check('mobile: search route reachable by tapping', near(await js(`__poc.cur`), P.total.search), JSON.stringify(await js(`({ cur: __poc.cur, tgt: __poc.target, y: scrollY, max: document.documentElement.scrollHeight - innerHeight, k: __poc.knots().slice(-1), secs: [...document.querySelectorAll('.step')].map(s => s.dataset.id).join() })`)));
   await shot('12-mobile-search.jpg');
 
-  check('no console errors or exceptions', problems.length === 0, problems.join(' | '));
+  results.push(`INFO scroll-to-end: the page had grown after the first jump ${rescrolls} time(s) in this run`);
+  await finish();
 } catch (e) {
-  results.push('FAIL harness error — ' + e.message);
-} finally {
-  console.log(results.join('\n'));
-  const fails = results.filter((r) => r.startsWith('FAIL')).length;
-  console.log(`\n${results.length - fails}/${results.length} passed`);
-  try { ws?.close(); } catch {}
-  proc.kill();
-  await sleep(500);
-  try { fs.rmSync(prof, { recursive: true, force: true }); } catch {}
-  process.exit(fails ? 1 : 0);
+  await finish(e);
 }

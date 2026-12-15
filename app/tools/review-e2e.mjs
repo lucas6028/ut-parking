@@ -1,46 +1,9 @@
-// End-to-end check of the reviewer desk POC in headless Edge over the DevTools protocol (no packages needed).
+// End-to-end check of the reviewer's desk in headless Edge.
 // usage: node tools/review-e2e.mjs [outDir]      → prints PASS/FAIL per check, writes screenshots to outDir
-import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { open, pageUrl, sleep } from './cdp.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const BASE = pathToFileURL(path.join(here, '..', 'review.html')).href;
-const OUT = path.resolve(process.argv[2] || path.join(here, '..', 'shots'));
-fs.mkdirSync(OUT, { recursive: true });
-const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const PORT = 9346;
-const prof = fs.mkdtempSync(path.join(process.env.TEMP || OUT, 'utp-rev-'));
-const proc = spawn(EDGE, ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${prof}`, '--window-size=1280,860',
-  '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const results = [], problems = [];
-const check = (name, ok, info = '') => { process.stderr.write(ok ? '.' : 'F'); results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${info !== '' ? ' — ' + info : ''}`); };
-
-let ws, id = 0; const pending = new Map();
-async function connect() {
-  let list;
-  for (let i = 0; i < 80 && !list; i++) { try { list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); } catch { await sleep(250); } }
-  ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
-  ws.onmessage = (m) => {
-    const d = JSON.parse(m.data);
-    if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); return; }
-    if (d.method === 'Runtime.exceptionThrown') problems.push('exception: ' + (d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text));
-    if (d.method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(d.params.type) && !String(d.params.args[0]?.value).includes('build/three.min.js" are deprecated')) problems.push(`console.${d.params.type}: ` + d.params.args.map((a) => a.value ?? a.description).join(' '));
-    if (d.method === 'Log.entryAdded' && d.params.entry.level === 'error') problems.push('log: ' + d.params.entry.text);
-  };
-}
-const send = (method, params = {}) => new Promise((res) => { const i = ++id; pending.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
-async function js(expr) {
-  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
-  if (r.result?.exceptionDetails) throw new Error(expr.slice(0, 80) + ' → ' + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text));
-  return r.result?.result?.value;
-}
-async function until(expr, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await js(expr)) return true; await sleep(100); } return false; }
-const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'jpeg', quality: 85 }); if (!r.result) throw new Error('screenshot ' + name + ': ' + JSON.stringify(r.error)); fs.writeFileSync(path.join(OUT, name), Buffer.from(r.result.data, 'base64')); };
-const viewport = (w, h, mobile = false) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile });
+const BASE = pageUrl('review.html');
+const { results, check, send, js, until, shot, viewport, setVal, click, finish } = await open({ port: 9346, tag: 'review' });
 const load = async () => { await send('Page.navigate', { url: BASE }); await until(`document.readyState === 'complete' && !!window.__rev`); await sleep(300); };
 const key = async (k, code, vk) => { for (const t of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: k, code, windowsVirtualKeyCode: vk }); };
 // a real mouse click in the middle of an element, so hit-testing through the overlays is part of the check
@@ -48,16 +11,11 @@ const mouse = async (sel) => {
   const [x, y] = await js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
 };
-const click = (sel) => js(`document.querySelector(${JSON.stringify(sel)}).click()`);
 const idle = () => until(`!__rev.busy`, 6000);
 const rev = (expr) => js(`JSON.stringify(${expr})`).then((s) => s === undefined ? undefined : JSON.parse(s));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 try {
-  await connect();
-  await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable');
-  await send('Emulation.setFocusEmulationEnabled', { enabled: true }); await send('Page.bringToFront');
-  await viewport(1280, 860);
   await load();
 
   // ---- the desk as found ----
@@ -109,7 +67,7 @@ try {
   check('approve: the seal lands in the 事務組 box with the note', await js(`(() => { const b = document.querySelectorAll('#signs > div')[2]; return !!b.querySelector('.seal') && b.textContent.includes('已建檔') && b.textContent.includes('主管已電話確認'); })()`));
   await shot('r05-approved-stamp.jpg'); await idle();
   check('approve: stage 3, out of the queue', (await rev(`__rev.record('UT-DEMO-103')`)).stage === 3 && same(await rev(`__rev.queue()`), ['UT-DEMO-101']));
-  check('approve: the plate shows up on the monitor allow-list', (await js(`document.querySelector('#scene').textContent`)).includes('RST-1357'));
+  check('approve: the plate moves from pending to let-through on the monitor', (await js(`[...document.querySelectorAll('#scene .filed')].map((g) => g.textContent).join(' ')`)).includes('RST-1357') && !(await js(`[...document.querySelectorAll('#scene .pending')].map((g) => g.textContent).join(' ')`)).includes('RST-1357'));
   await key('Enter', 'Enter', 13); await idle();
   check('later is disabled when it is the only one left', await js(`document.getElementById('btn-later').disabled`));
   await click('#btn-approve'); await idle();
@@ -122,14 +80,14 @@ try {
   await mouse('#out-hot .sheets'); await sleep(200);
   check('outbox: a click on the right tray lists the three decisions, newest first', (await js(`!document.getElementById('outbox').hidden && [...document.querySelectorAll('#outlist .rec .plate:first-child')].map(e => e.textContent).join()`)) === 'UT-DEMO-101,UT-DEMO-103,UT-DEMO-102');
   await shot('r07-outbox.jpg');
-  check('outbox: buttons keep their own colours', await js(`getComputedStyle(document.getElementById('btn-out-close')).color === 'rgb(255, 255, 255)' && getComputedStyle(document.querySelector('[data-undo]')).color === 'rgb(15, 92, 77)'`));
+  check('outbox: buttons keep their own colours', await js(`getComputedStyle(document.getElementById('btn-out-close')).color === 'rgb(255, 255, 255)' && getComputedStyle(document.querySelector('[data-undo]')).color === 'rgb(1, 56, 147)'`));
   await click('[data-undo="UT-DEMO-101"]'); await sleep(100);
   check('undo: decision withdrawn, application is waiting again', (await rev(`__rev.record('UT-DEMO-101')`)).stage === 2 && same(await rev(`__rev.queue()`), ['UT-DEMO-101']) && (await js(`document.querySelectorAll('#outlist .rec').length`)) === 2);
   await key('Escape', 'Escape', 27); await sleep(100);
   check('outbox: Esc closes it and returns focus to the tray', await js(`document.getElementById('outbox').hidden && document.activeElement.id === 'out-hot'`));
 
   // ---- an application sent from the applicant page travels through both desks ----
-  await js(`localStorage.setItem('utp-scroll-poc-v1', JSON.stringify([{ id: 'UT-TEST-001', createdAt: new Date(Date.now() - 400 * 36e5).toISOString(), unit: '測試單位', applicant: '測試', email: 't@example.edu', campus: '博愛校區', date: '2099-01-05', event: '<b>測試</b>活動', guests: [{ plate: 'ZZZ-9999', name: '測試', phone: '0900000000', from: '09:00', to: '10:00' }], stage: 1 }, { broken: true }]))`);
+  await js(`(() => { const s = JSON.parse(localStorage.getItem('utp-site-v1')); s.records = [{ id: 'UT-TEST-001', createdAt: new Date(Date.now() - 400 * 36e5).toISOString(), unit: '測試單位', applicant: '測試', email: 't@example.edu', campus: '博愛校區', date: '2099-01-05', event: '<b>測試</b>活動', guests: [{ plate: 'ZZZ-9999', name: '測試', phone: '0900000000', from: '09:00', to: '10:00' }], stage: 1 }, { broken: true }]; localStorage.setItem('utp-site-v1', JSON.stringify(s)); })()`);
   await load();
   check('reload: decisions and role survive, malformed stored records are ignored', same(await rev(`__rev.queue()`), ['UT-DEMO-101']) && same(await rev(`__rev.processed()`), ['UT-DEMO-103', 'UT-DEMO-102']));
   await click('[data-role="head"]');
@@ -138,15 +96,27 @@ try {
   await click('#btn-open'); await idle();
   check('escape: stored text is shown as text, not markup', (await js(`document.querySelectorAll('#sheet b').length`)) === 0 && (await js(`document.getElementById('sheet').textContent`)).includes('<b>測試</b>活動'));
   await click('#btn-approve'); await idle();
-  check('head approves: the applicant page’s record moves to stage 2', (await js(`JSON.parse(localStorage.getItem('utp-scroll-poc-v1'))[0].stage`)) === 2 && same(await rev(`__rev.queue('office')`), ['UT-TEST-001', 'UT-DEMO-101']));
+  check('head approves: the shared record moves to stage 2', (await js(`UTP.store.get('UT-TEST-001').stage`)) === 2 && same(await rev(`__rev.queue('office')`), ['UT-TEST-001', 'UT-DEMO-101']));
   await click('[data-role="office"]'); await click('#btn-open'); await idle();
   check('office sees the head’s seal on it', (await js(`__rev.current`)) === 'UT-TEST-001' && (await js(`!!document.querySelectorAll('#signs > div')[1].querySelector('.seal')`)));
   await click('#btn-approve'); await idle();
-  check('office files it: applicant page’s record reaches stage 3', (await js(`JSON.parse(localStorage.getItem('utp-scroll-poc-v1'))[0].stage`)) === 3);
+  check('office files it: the shared record reaches stage 3', (await js(`UTP.store.get('UT-TEST-001').stage`)) === 3);
   await click('[data-role="head"]'); await mouse('#out-hot .sheets'); await sleep(200);
   check('undo is not offered once the next desk has acted', (await js(`document.querySelectorAll('#outlist [data-undo]').length`)) === 0 && (await js(`document.querySelectorAll('#outlist .rec').length`)) === 1);
   await click('#btn-reset'); await sleep(100);
   check('reset: demo decisions cleared', same(await rev(`__rev.queue('office')`), ['UT-DEMO-101', 'UT-DEMO-102', 'UT-DEMO-103']) && (await js(`document.getElementById('outbox').hidden`)));
+
+  // ---- arriving from the applicant's "sent" card ----
+  await js(`(() => { const s = JSON.parse(localStorage.getItem('utp-site-v1')); s.records = [{ id: 'UT-TEST-002', createdAt: new Date().toISOString(), unit: '測試單位', applicant: '測試', email: 't@example.edu', campus: '博愛校區', date: '2099-01-06', event: '剛送出的申請', guests: [{ plate: 'YYY-8888', name: '測試', phone: '0900000000', from: '09:00', to: '10:00' }], stage: 1 }]; s.role = 'office'; localStorage.setItem('utp-site-v1', JSON.stringify(s)); })()`);
+  await send('Page.navigate', { url: BASE + '?id=UT-TEST-002' }); await until(`document.readyState === 'complete' && !!window.__rev`); await sleep(300);
+  check('linked application: the desk opens on the right reviewer with that application on top, though it is the newest', (await js(`__rev.role`)) === 'head' && same(await rev(`__rev.queue()`), ['UT-TEST-002', 'UT-DEMO-104', 'UT-DEMO-105']));
+  await click('#btn-open'); await idle();
+  check('linked application: it is the sheet that comes up', (await js(`__rev.current`)) === 'UT-TEST-002');
+  await key('Escape', 'Escape', 27); await idle();
+  check('header: this page is marked in the bar, the applicant side is one click away, and the role switch sits beside the links', await js(`(() => { const a = document.querySelector('#navmenu a[href="apply.html"]'); return a.getBoundingClientRect().width > 0 && document.querySelector('#navmenu a[aria-current=page]').getAttribute('href') === 'review.html' && document.querySelector('.topbar .roles').getBoundingClientRect().width > 0; })()`));
+  await shot('r09-linked.jpg');
+
+  check('scene: the wall clock sits clear of the header', await js(`(() => { const c = document.querySelector('#world circle[r="54"]').getBoundingClientRect(), b = document.getElementById('topbar').getBoundingClientRect(); return c.top >= b.bottom; })()`), String(await js(`Math.round(document.querySelector('#world circle[r="54"]').getBoundingClientRect().top)`)));
 
   // ---- phone ----
   await js(`localStorage.clear()`);
@@ -165,16 +135,7 @@ try {
   await shot('r11-mobile-reading.jpg');
   await js(`document.getElementById('review').scrollTo(0, 1e5)`); await sleep(200); await shot('r12-mobile-panel.jpg');
 
-  check('no console errors or exceptions', problems.length === 0, problems.join(' | '));
+  await finish();
 } catch (e) {
-  results.push('FAIL harness error — ' + e.message);
-} finally {
-  console.log(results.join('\n'));
-  const fails = results.filter((r) => r.startsWith('FAIL')).length;
-  console.log(`\n${results.length - fails}/${results.length} passed`);
-  try { ws?.close(); } catch {}
-  proc.kill();
-  await sleep(500);
-  try { fs.rmSync(prof, { recursive: true, force: true }); } catch {}
-  process.exit(fails ? 1 : 0);
+  await finish(e);
 }
