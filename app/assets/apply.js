@@ -484,7 +484,7 @@ const SECTIONS = {
       </div><span class="err" id="err-campus"></span>
       <p class="note" id="tianmu-note" ${state.form.campus === '天母校區' ? '' : 'hidden'}>天母校區的場景還沒做，車子會先沿博愛校區的示範路線走；申請仍會記錄為天母校區。</p></div>
     ${field('date', `活動開始日期 <span class="hint">（須 2 個工作天前提出，已扣除國定假日）</span>`, { type: 'date', min: MIN_DATE })}
-    ${field('dateEnd', `活動結束日期 <span class="hint">（單日活動免填）</span>`, { type: 'date', min: MIN_DATE })}
+    ${field('dateEnd', `活動結束日期 <span class="hint">（單日活動免填）</span>`, { type: 'date', min: MIN_DATE, 'data-from': 'f-date' })}
     ${field('event', '活動名稱', {})}` },
 
   guests: { len: STN.guests, name: '貴賓名單', blocked: '每輛車的資料都填完就能繼續', next: 'confirm', html: () => `

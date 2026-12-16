@@ -24,6 +24,7 @@ npx serve .        # 或 python -m http.server
 ## 程式結構
 
 - `assets/core.js`：所有頁面共用。工作天與國定假日、欄位規則、申請紀錄（送出／核章／退回／重送／撤回）、登入狀態、選單與簽核進度的 HTML。
+- 日期欄位：`core.js` 會把頁面上每個 `<input type="date">` 換成自己的月曆（不能選的日子變灰、國定假日有標記、多日活動顯示成一段）。欄位的 `id`、`yyyy-mm-dd` 的值和 `input` 事件都不變；結束日期用 `data-from="<開始欄位 id>"` 指向開始日期。
 - `assets/site.css`：共用樣式。各頁自己的樣式與程式在 `assets/<頁名>.css|js`。
 - `data/boai-data.js`：博愛校區地圖資料，由 `tools/extract_boai.py` 從 `../campus3d` 產生。
 - 夜間與音效按鈕的圖示取自 Tabler Icons（MIT 授權），直接寫在 `assets/apply.js`。

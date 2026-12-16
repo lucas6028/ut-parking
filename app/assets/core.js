@@ -346,6 +346,138 @@
     },
   };
 
+  /* ---------- date picker ----------
+     Every <input type="date"> on the site becomes a field that opens our own month calendar: days that cannot be
+     chosen are greyed out, public holidays are marked, and a multi-day event shows as a band. The input keeps its
+     id, its yyyy-mm-dd value and its `input` events, so the pages read it exactly as before. An end-date field names
+     its start-date field with data-from="<id>". */
+  const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+  const isYmd = (s) => /^\d{4}-\d\d-\d\d$/.test(s) && ymd(parseYmd(s)) === s;
+  const longDate = (s) => `${s.replace(/-/g, '/')}（${WEEK[parseYmd(s).getDay()]}）`;
+  function datePicker(doc) {
+    const native = Object.getOwnPropertyDescriptor(root.HTMLInputElement.prototype, 'value');
+    const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>';
+    const ARROW = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+    let pop = null, cur = null, view = null, at = '';          // the open calendar, its field, the month shown [y, m], the day holding focus
+
+    const show = (el) => { const v = native.get.call(el), out = el.parentNode.querySelector('.datev'); if (!out) return; out.textContent = v ? longDate(v) : '選擇日期'; out.classList.toggle('empty', !v); };
+    function enhance(el) {
+      if (el.dataset.dp) return;
+      el.dataset.dp = '1';
+      const had = doc.activeElement === el, box = doc.createElement('span');
+      box.className = 'datebox'; el.before(box); box.append(el);
+      box.insertAdjacentHTML('beforeend', `<span class="datev" aria-hidden="true"></span>${ICON}`);
+      el.type = 'text'; el.readOnly = true;                    // read-only text: no native picker and no on-screen keyboard
+      el.setAttribute('role', 'combobox'); el.setAttribute('aria-haspopup', 'dialog'); el.setAttribute('aria-expanded', 'false');
+      // pages also set .value from script; keep the text shown in step, and accept only real dates as type=date did
+      Object.defineProperty(el, 'value', { configurable: true, get() { return native.get.call(this); }, set(v) { native.set.call(this, isYmd(String(v)) ? v : ''); show(this); } });
+      el.value = native.get.call(el);
+      if (had) el.focus({ preventScroll: true });
+    }
+    const scan = (node) => { if (node.nodeType !== 1) return; if (node.matches('input[type=date]')) enhance(node); else node.querySelectorAll('input[type=date]').forEach(enhance); };
+
+    // the other end of a multi-day event, and the earliest day this field may take
+    const span = (el) => {
+      const from = el.dataset.from && doc.getElementById(el.dataset.from), to = !from && el.id && doc.querySelector(`input[data-from="${el.id}"]`);
+      return from ? [from.value, el.value] : [el.value, to ? to.value : ''];
+    };
+    const floor = (el) => { const min = el.getAttribute('min') || '', start = el.dataset.from ? span(el)[0] : ''; return start > min ? start : min; };
+    const set = (el, v) => { el.value = v; for (const type of ['input', 'change']) el.dispatchEvent(new root.Event(type, { bubbles: true })); };
+
+    function draw() {
+      const [y, m] = view, today = ymd(new Date()), lo = floor(cur), [a, b] = span(cur), sel = cur.value;
+      const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
+      let cells = '';
+      for (let i = 0; i < 42; i++) {
+        const n = i - first.getDay() + 1;
+        if (n < 1 || n > days) { cells += '<i></i>'; continue; }
+        const d = new Date(y, m, n), s = ymd(d), off = s < lo, hol = HOLIDAYS.has(s);
+        const cls = ['dp-day', off && 'off', (d.getDay() === 0 || d.getDay() === 6) && 'we', hol && 'hol', s === today && 'today', s === sel && 'sel',
+          a && b && a < b && s >= a && s <= b && (s === a ? 'from' : s === b ? 'to' : 'in')].filter(Boolean).join(' ');
+        const say = `${m + 1} 月 ${n} 日 星期${WEEK[d.getDay()]}${hol ? '，國定假日' : ''}${s === today ? '，今天' : ''}${off ? '，不可選' : ''}`;
+        cells += `<button type="button" class="${cls}" data-day="${s}" tabindex="${s === at ? 0 : -1}" aria-label="${say}"${s === sel ? ' aria-pressed="true"' : ''}${off ? ' aria-disabled="true"' : ''}>${n}</button>`;
+      }
+      const quick = lo > today ? lo : today;
+      const quickText = quick === today ? '今天' : cur.dataset.from && quick === a ? '同開始日' : `最早 ${shortDate(quick)}`;
+      pop.innerHTML = `
+        <header><strong aria-live="polite">${y} 年 ${m + 1} 月</strong>
+          <button type="button" class="dp-nav" data-nav="-1" aria-label="上個月"${ymd(new Date(y, m, 0)) < lo ? ' disabled' : ''}>${ARROW('M15 6l-6 6 6 6')}</button>
+          <button type="button" class="dp-nav" data-nav="1" aria-label="下個月">${ARROW('M9 6l6 6-6 6')}</button></header>
+        <div class="dp-grid">${WEEK.map((w, i) => `<span${i % 6 ? '' : ' class="we"'} aria-hidden="true">${w}</span>`).join('')}${cells}</div>
+        <footer><span class="dp-key">國定假日</span>
+          ${sel ? '<button type="button" class="dp-act" data-pick="">清除</button>' : ''}<button type="button" class="dp-act" data-pick="${quick}">${quickText}</button></footer>`;
+    }
+    function place() {
+      if (!pop) return;
+      const r = cur.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, vw = doc.documentElement.clientWidth, vh = root.innerHeight;
+      const up = r.bottom + 6 + h > vh - 8 && r.top - 6 - h >= 8;          // above the field when there is no room below
+      pop.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+      pop.style.top = (up ? r.top - 6 - h : r.bottom + 6) + 'px';
+    }
+    // show the month holding `day` and put keyboard focus on that day
+    function go(day) {
+      const d = parseYmd(day);
+      at = day; view = [d.getFullYear(), d.getMonth()]; draw();
+      pop.querySelector(`[data-day="${day}"]`).focus({ preventScroll: true });
+    }
+    function open(el) {
+      close();
+      if (el.disabled) return;
+      const today = ymd(new Date()), lo = floor(el);
+      cur = el;
+      pop = doc.createElement('div'); pop.className = 'datepop'; pop.setAttribute('role', 'dialog');
+      pop.setAttribute('aria-label', `選擇${(el.closest('.field')?.querySelector('.lab')?.firstChild?.textContent || '日期').trim()}`);
+      doc.body.append(pop); el.setAttribute('aria-expanded', 'true');
+      wire();
+      go(el.value || (lo > today ? lo : today)); place();
+    }
+    function close(refocus) {
+      if (!pop) return;
+      const el = cur; pop.remove(); pop = cur = null;
+      el.setAttribute('aria-expanded', 'false');
+      if (refocus) el.focus({ preventScroll: true });
+    }
+    function wire() {
+      pop.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const b = e.target.closest('button'); if (!b || b.getAttribute('aria-disabled')) return;
+        if (b.dataset.nav) {                       // same day of the neighbouring month, or its last day
+          const [y, m] = view, n = Math.min(parseYmd(at).getDate(), new Date(y, m + +b.dataset.nav + 1, 0).getDate());
+          at = ymd(new Date(y, m + +b.dataset.nav, n)); view = [parseYmd(at).getFullYear(), parseYmd(at).getMonth()]; draw();
+          (pop.querySelector(`[data-nav="${b.dataset.nav}"]:not(:disabled)`) || pop.querySelector('[tabindex="0"]')).focus({ preventScroll: true });
+        } else if (b.dataset.day || b.dataset.pick !== undefined) { const el = cur; set(el, b.dataset.day || b.dataset.pick); close(true); }
+      });
+      pop.addEventListener('keydown', (e) => {
+        e.stopPropagation();                       // the pages' own shortcuts (Esc, Enter, digits) are not meant for the calendar
+        if (e.key === 'Escape') { e.preventDefault(); return close(true); }
+        if (e.key === 'Tab') {                     // Tab stays inside the calendar
+          const stops = [...pop.querySelectorAll('button:not(:disabled):not([tabindex="-1"])')], i = stops.indexOf(doc.activeElement);
+          e.preventDefault(); return stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus({ preventScroll: true });
+        }
+        if (!e.target.dataset.day) return;
+        const d = parseYmd(at), dow = d.getDay(), month = (n) => { const t = new Date(d.getFullYear(), d.getMonth() + n, 1); t.setDate(Math.min(d.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate())); return t; };
+        const to = { ArrowLeft: () => d.setDate(d.getDate() - 1), ArrowRight: () => d.setDate(d.getDate() + 1), ArrowUp: () => d.setDate(d.getDate() - 7), ArrowDown: () => d.setDate(d.getDate() + 7),
+          Home: () => d.setDate(d.getDate() - dow), End: () => d.setDate(d.getDate() + 6 - dow), PageUp: () => d.setTime(month(e.shiftKey ? -12 : -1)), PageDown: () => d.setTime(month(e.shiftKey ? 12 : 1)) }[e.key];
+        if (!to) return;
+        e.preventDefault(); to(); go(ymd(d));
+      });
+      pop.addEventListener('focusout', (e) => { if (pop && e.relatedTarget && e.relatedTarget !== cur && !pop.contains(e.relatedTarget)) close(); });
+    }
+
+    doc.addEventListener('click', (e) => { const el = e.target.closest?.('input[data-dp]'); if (el) { if (cur === el) close(true); else open(el); } });
+    doc.addEventListener('pointerdown', (e) => { if (pop && !pop.contains(e.target) && e.target.closest?.('.datebox') !== cur.parentNode) close(); }, true);
+    doc.addEventListener('keydown', (e) => {       // on the field itself: Space or an arrow opens the calendar, Backspace empties it
+      const el = e.target.closest?.('input[data-dp]'); if (!el || e.ctrlKey || e.metaKey || e.altKey && e.key !== 'ArrowDown') return;
+      if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); open(el); }
+      else if ((e.key === 'Backspace' || e.key === 'Delete') && el.value && !el.disabled) { e.preventDefault(); set(el, ''); }
+    }, true);
+    root.addEventListener('scroll', (e) => { if (pop && !pop.contains(e.target)) place(); }, { capture: true, passive: true });
+    root.addEventListener('resize', place);
+    new root.MutationObserver((list) => { for (const mu of list) mu.addedNodes.forEach(scan); if (pop && !cur.isConnected) close(); }).observe(doc.documentElement, { childList: true, subtree: true });
+    scan(doc.documentElement);
+  }
+  if (root.document && root.MutationObserver) datePicker(root.document);
+
   return { esc, pad, ymd, parseYmd, roc, stamp, HOLIDAYS, isWorkday, addWorkdays, filedOn, minDate, leadDays, dateRange, LEAD,
     normPlate, plateOK, blankGuest, blankForm, CAMPUSES, V, VG, FORM_KEYS, guestOK, formOK, STAGES, ROLES, statusOf, seeds, store, session, profile, ui, KEY };
 });
