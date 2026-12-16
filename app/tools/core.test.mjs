@@ -121,6 +121,16 @@ test('demo applications: queues, overlay and reset', () => {
   assert.deepEqual(ids(S.queue('head')), ['UT-DEMO-104', 'UT-DEMO-105']);
   assert.equal(S.role(), 'head');
 });
+test('search: words, plates, event date', () => {
+  const S = U.store, ids = (l) => l.map((r) => r.id), demo = S.all().filter((r) => r.demo), find = (c) => ids(S.search(c, demo));
+  assert.deepEqual(find({}), ['UT-DEMO-103', 'UT-DEMO-105', 'UT-DEMO-104', 'UT-DEMO-102', 'UT-DEMO-101']);      // newest first
+  assert.deepEqual(find({ q: 'abc 1234' }), ['UT-DEMO-101']);
+  assert.deepEqual(find({ q: 'demo-104' }), ['UT-DEMO-104']);
+  assert.deepEqual(find({ q: '天母 評鑑' }), ['UT-DEMO-101']);
+  assert.deepEqual(find({ q: '天母 口試' }), []);
+  const r = { ...demo[0], id: 'X', date: '2027-03-02', dateEnd: '2027-03-04' }, on = (date) => S.search({ date }, [r]).length;
+  assert.deepEqual(['2027-03-01', '2027-03-02', '2027-03-03', '2027-03-04', '2027-03-05'].map(on), [0, 1, 1, 1, 0]);
+});
 test('automatic checks', () => {
   const S = U.store, bad = (id) => S.checks(S.get(id)).filter((c) => !c.ok);
   assert.equal(bad('UT-DEMO-101').length, 0);
