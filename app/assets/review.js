@@ -143,7 +143,7 @@ function buildScene() {
   const tray = (id, cx) => {
     const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world);
     quad(t, cx - 205, cx + 205, 108, 655, 'rgba(60,40,10,.2)', { transform: 'translate(5 6)' });
-    quad(t, cx - 198, cx + 198, 112, 648, '#1c2740'); quad(t, cx - 182, cx + 182, 130, 632, '#2b3a5c');      // trays stay dark and quiet so the paper is what stands out
+    quad(t, cx - 198, cx + 198, 112, 648, '#a51d1d'); quad(t, cx - 182, cx + 182, 130, 632, '#d62828');      // plain red trays
     const paper = S('g', { class: 'sheets' }, t);
     const [lx, ly] = P(cx, 82);
     quad(t, cx - (narrow ? 170 : 120), cx + (narrow ? 170 : 120), narrow ? 44 : 58, 104, '#fff', { stroke: 'rgba(0,0,0,.18)', 'stroke-width': 1 });
