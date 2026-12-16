@@ -5,19 +5,12 @@
    do to it (edit and send again, or withdraw).
    ============================================================================================ */
 (() => {
-  const { esc, ROLES, store, session, ui } = UTP;
+  const { esc, store, session, ui } = UTP;
   const $ = (s, r = document) => r.querySelector(s);
   const app = $('#app');
   const wanted = new URLSearchParams(location.search).get('id');
   const openIds = new Set(wanted ? [wanted] : []);
   let query = '', confirming = null, user = null;
-
-  const WHO = { applicant: '申請人', head: ROLES.head.short, office: ROLES.office.short };
-  const DID = { submit: '送出申請', resubmit: '修改後重新送出', withdraw: '撤回申請', approve: { head: '核章，送事務組', office: '完成車牌系統建檔' }, return: '退回申請人' };
-  const logLine = (l) => {
-    const what = typeof DID[l.action] === 'object' ? DID[l.action][l.role] : DID[l.action];
-    return `<li><time>${UTP.stamp(l.at)}</time><span><strong>${WHO[l.role] || ''}</strong>　${what || ''}${l.note ? `<br><small>${l.action === 'return' ? '原因' : '備註'}：${esc(l.note)}</small>` : ''}</span></li>`;
-  };
 
   function card(r) {
     const mine = !r.demo && r.user === user, st = UTP.statusOf(r);
@@ -33,7 +26,7 @@
       <details${openIds.has(r.id) ? ' open' : ''}><summary>申請內容與簽核紀錄</summary>
         <dl class="sum"><dt>申請單位</dt><dd>${esc(r.unit)}</dd><dt>申請人</dt><dd>${esc(r.applicant)}（${esc(r.email)}）</dd><dt>送出時間</dt><dd>${UTP.stamp(r.createdAt)}</dd></dl>
         <ul class="cars">${r.guests.map((g) => `<li><span class="plate">${esc(g.plate)}</span><span>${esc(g.name)}</span><span>${esc(g.from)}–${esc(g.to)}${g.overnight ? '（隔日）' : ''}</span></li>`).join('')}</ul>
-        ${r.log.length ? `<ol class="log">${r.log.map(logLine).join('')}</ol>` : ''}
+        ${ui.log(r)}
       </details>
       ${acts.length ? `<div class="acts">${acts.join('')}</div>` : ''}</article>`;
   }

@@ -118,23 +118,34 @@ try {
 
   check('scene: the wall clock sits clear of the header', await js(`(() => { const c = document.querySelector('#world circle[r="54"]').getBoundingClientRect(), b = document.getElementById('topbar').getBoundingClientRect(); return c.top >= b.bottom; })()`), String(await js(`Math.round(document.querySelector('#world circle[r="54"]').getBoundingClientRect().top)`)));
 
-  // ---- the view behind the desk ----
-  const view = () => js(`[__rev.bg, document.querySelector('#views [aria-pressed=true]').dataset.bg, document.querySelectorAll('#world path[fill="#3a302c"]').length, document.querySelectorAll('#world path[fill="#8a6a45"]').length, !!document.querySelector('#in-hot'), document.querySelectorAll('#world linearGradient').length, !!document.querySelector('#world #win')].join('/')`);
-  check('view: the campus is behind the desk to begin with: the office wall and its window onto the university', (await view()) === 'campus/campus/0/0/true/0/true', await view());
-  await shot('r09a-campus.jpg');
-  await mouse('#views [data-bg="bali"]');
-  check('view: the switch at the bottom right changes it to Bali, with its three meru (3 + 7 + 5 roofs), and the desk is rebuilt', (await view()) === 'bali/bali/15/0/true/2/false', await view());
-  await shot('r09b-bali.jpg');
-  await mouse('#views [data-bg="maldives"]');
-  check('view: the switch at the bottom right and on to the Maldives, with four water villas', (await view()) === 'maldives/maldives/0/4/true/2/false', await view());
-  await shot('r09c-maldives.jpg');
-  await load();
-  check('view: the choice is remembered after a reload', (await view()) === 'maldives/maldives/0/4/true/2/false', await view());
-  await mouse('#in-hot'); await idle();
-  check('view: the switch is out of reach while a sheet is in hand', await js(`document.getElementById('views').inert && !!__rev.current`));
-  await key('Escape', 'Escape', 27); await idle();
-  await mouse('#views [data-bg="campus"]');
-  check('view: and back to the campus', (await view()) === 'campus/campus/0/0/true/0/true', await view());
+  // ---- the office behind the desk ----
+  check('view: the office wall and its window are behind the desk, with nothing to switch', await js(`!!document.querySelector('#world #win') && !document.querySelector('[data-bg]')`));
+
+  // ---- search ----
+  const ids = () => js(`[...document.querySelectorAll('#findlist .rec h3 .plate')].map((e) => e.textContent).join()`);
+  await js(`localStorage.clear()`); await load();
+  await mouse('#btn-find'); await sleep(100);
+  check('search: the button lists every application, with the desk behind out of reach', (await ids()).split(',').length === 5 && await js(`document.activeElement.id === 'find-q' && document.getElementById('stage').inert`), await ids());
+  await shot('r09b-search.jpg');
+  await setVal('#find-q', 'klm2468');
+  check('search: a plate typed without its dash', (await ids()) === 'UT-DEMO-102', await ids());
+  await setVal('#find-q', '天母 研討會');
+  check('search: several words must all match', (await ids()) === 'UT-DEMO-105', await ids());
+  await setVal('#find-q', '<b>沒有</b>');
+  check('search: nothing found is said in words', (await ids()) === '' && (await js(`document.getElementById('find-count').textContent`)) === '沒有符合條件的申請');
+  await click('#btn-find-clear'); await click('[data-status="head"]');
+  check('search: filter by status, with counts on the buttons', (await ids()) === 'UT-DEMO-105,UT-DEMO-104' && (await js(`[...document.querySelectorAll('#find-status i')].map((e) => e.textContent).join()`)) === '5,2,3,0,0,0', await ids());
+  check('search: an application on the other desk cannot be picked up from here', await js(`!document.querySelector('[data-take]')`));
+  await click('#btn-find-clear'); const d103 = await js(`UTP.store.get('UT-DEMO-103').date`); await setVal('#find-date', d103);
+  check('search: filter by event date', (await ids()) === 'UT-DEMO-103', await ids());
+  await click('[data-take="UT-DEMO-103"]'); await idle();
+  check('search: an application found can be picked up though it is not on top', (await js(`__rev.current`)) === 'UT-DEMO-103' && await js(`document.getElementById('finder').hidden`));
+  await setVal('#f-note', '日期太趕'); await click('#btn-return'); await idle();
+  await click('#btn-find'); await click('#btn-find-clear'); await click('[data-status="returned"]');
+  check('record: a returned application shows its reason and who did what', (await ids()) === 'UT-DEMO-103' && await js(`(() => { const l = document.querySelector('#findlist .log'); return l.children.length === 3 && l.textContent.includes('送出申請') && l.textContent.includes('核章') && l.lastElementChild.textContent.includes('日期太趕'); })()`));
+  await js(`document.querySelector('#findlist details').open = true`); await shot('r09c-record.jpg');
+  await key('Escape', 'Escape', 27); await sleep(100);
+  check('search: Esc closes it and focus returns to the button', await js(`document.getElementById('finder').hidden && document.activeElement.id === 'btn-find' && !document.getElementById('stage').inert`));
 
   // ---- phone ----
   await js(`localStorage.clear()`);
@@ -144,6 +155,9 @@ try {
   const tr = await js(`['#in-hot polygon:nth-of-type(2)', '#out-hot polygon:nth-of-type(2)'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.width)]; })`);
   check('mobile: both trays are on screen, below the intro card, and big enough to tap', tr.every((r) => r[0] >= 0 && r[1] <= 390 && r[3] >= 120) && tr[0][2] > (await js(`document.getElementById('intro').getBoundingClientRect().bottom`)), JSON.stringify(tr));
   await shot('r10-mobile-desk.jpg');
+  await mouse('#btn-find'); await sleep(100);
+  check('mobile: search opens from the desk and fits the width', await js(`(() => { const v = document.getElementById('finder'); return !v.hidden && v.scrollWidth <= v.clientWidth + 1; })()`));
+  await shot('r10b-mobile-search.jpg'); await key('Escape', 'Escape', 27); await sleep(100);
   const [tx, ty] = await js(`(() => { const r = document.querySelector('#in-hot .sheets').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tx, y: ty }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await idle(); await sleep(200);

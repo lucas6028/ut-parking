@@ -153,6 +153,16 @@
       if (!t) return [];
       return list.filter((r) => r.id.toUpperCase().includes(t) || (p.length >= 3 && r.guests.some((g) => normPlate(g.plate).includes(p))));
     },
+    /** Every application that fits, newest first. `q`: all its words must appear among number, plates, unit, people and
+        event; `date`: the event takes place that day. Empty conditions are ignored. */
+    search({ q = '', date = '' } = {}, list = store.all()) {
+      const words = String(q).toUpperCase().split(/\s+/).filter(Boolean);
+      return list.filter((r) => {
+        if (date && !(r.date <= date && date <= (r.dateEnd || r.date))) return false;
+        const text = [r.id, r.unit, r.applicant, r.email, r.campus, r.event, ...r.guests.map((g) => g.name)].join('\n').toUpperCase(), plates = r.guests.map((g) => normPlate(g.plate));
+        return words.every((w) => { const p = /^[A-Z0-9-]+$/.test(w) ? normPlate(w) : ''; return text.includes(w) || (p && plates.some((x) => x.includes(p))); });
+      }).sort((a, b) => a.createdAt < b.createdAt ? 1 : -1);
+    },
     _patch(id, fn) {                             // demo applications keep only their changes; real ones are stored whole
       const s = load(), rec = store.get(id); if (!rec) return null;
       fn(rec);
@@ -293,6 +303,16 @@
         const cls = i < rec.stage ? 'done' : i === rec.stage ? (stopped ? 'stop' : 'now') : '';
         const word = i < rec.stage ? '已完成' : i === rec.stage ? (rec.withdrawn ? '已撤回' : rec.returned ? '已退回' : '處理中') : stopped ? '—' : '等待中';
         return `<li class="${cls}">${t}<em>${word}</em></li>`;
+      }).join('')}</ol>`;
+    },
+    /** The full record of one application: who did what, when, and the reason or note they left. */
+    log(rec) {
+      const WHO = { applicant: '申請人', head: ROLES.head.short, office: ROLES.office.short };
+      const DID = { submit: '送出申請', resubmit: '修改後重新送出', withdraw: '撤回申請', approve: { head: '核章，送事務組', office: '完成車牌系統建檔' }, return: '退回申請人' };
+      const list = rec.log.some((l) => l.action === 'submit') ? rec.log : [{ role: 'applicant', action: 'submit', at: rec.createdAt, note: '' }, ...rec.log];      // demo and older records do not store the filing itself
+      return `<ol class="log">${list.map((l) => {
+        const what = typeof DID[l.action] === 'object' ? DID[l.action][l.role] : DID[l.action];
+        return `<li><time>${stamp(l.at)}</time><span><strong>${WHO[l.role] || ''}</strong>　${what || ''}${l.note ? `<br><small>${l.action === 'return' ? '原因' : '備註'}：${esc(l.note)}</small>` : ''}</span></li>`;
       }).join('')}</ol>`;
     },
     /** One line saying what happens next, for the applicant. */

@@ -20,11 +20,7 @@
 
 <section class="card intro" id="intro" aria-live="polite"></section>
 <p class="pill" id="pill" role="status"></p>
-<div class="roles views" id="views" role="group" aria-label="桌子後面的風景">
-  <button type="button" data-bg="campus" aria-pressed="true">校園</button>
-  <button type="button" data-bg="bali" aria-pressed="false">峇里島</button>
-  <button type="button" data-bg="maldives" aria-pressed="false">馬爾地夫</button>
-</div>
+<button class="findbtn" id="btn-find" type="button">查詢申請</button>
 <div class="disclaimer">課程作品 · 紀錄只存在這個瀏覽器 · 示範資料的姓名、車號皆為虛構</div>
 
 <div class="review" id="review" hidden role="dialog" aria-modal="true" aria-labelledby="paper-title">
@@ -33,6 +29,20 @@
 </div>
 <div class="review" id="outbox" hidden role="dialog" aria-modal="true" aria-labelledby="out-title">
   <section class="card list" id="outlist"></section>
+</div>
+<div class="review" id="finder" hidden role="dialog" aria-modal="true" aria-labelledby="find-title">
+  <section class="card list">
+    <p class="eyebrow">審核端 · 全部申請</p>
+    <h2 id="find-title">查詢申請</h2>
+    <div class="findrow">
+      <label class="field"><span class="lab">關鍵字</span><input id="find-q" type="search" autocomplete="off" spellcheck="false" placeholder="編號、車號、單位、姓名或活動"></label>
+      <label class="field"><span class="lab">活動日期</span><input id="find-date" type="date"></label>
+    </div>
+    <div class="chips" id="find-status" role="group" aria-label="依狀態篩選"></div>
+    <p class="meta" id="find-count" role="status"></p>
+    <div id="findlist"></div>
+    <div class="listfoot"><button class="btn small" id="btn-find-close" type="button">回到桌面</button><button class="btn ghost small" id="btn-find-clear" type="button">清除條件</button></div>
+  </section>
 </div>
 
 <script src="assets/core.js"></script>
