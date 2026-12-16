@@ -203,6 +203,85 @@ let barrier2El;
   const tones = ['#d3cec6', '#c9cdd2', '#d8cdc0', '#ccd1c9', '#d5cfd6', '#dcc4b2'], campusTones = ['#d9c7b8', '#b7cbdc', '#e3d3a4', '#c8d6c0', '#d6c4d4', '#e0c3a6'];
   let ci = 0;
   const SHORT = { '臺北市立大學圖書館': '圖書館' };
+  // Roofs drawn as they are rather than generically, by building name. Each returns where its name label goes.
+  // roofKit gives a roof its own ruler: x metres east of the outline's west side, y metres south of its north side, on
+  // the outline's own axes. wM × dM is the size the layout was measured at; positions stretch to the outline, (dx, dy) do not.
+  const roofKit = (b, s, tone, wM, dM) => {
+    const bx = obb(b.o), ew = Math.abs(bx.ux) >= Math.abs(bx.uy), k = (ew ? bx.ux : -bx.uy) < 0 ? -1 : 1, E = ew ? [k * bx.ux, k * bx.uy] : [-k * bx.uy, k * bx.ux], So = [E[1], -E[0]];
+    const a = b.o.map((q) => q[0] * E[0] + q[1] * E[1]), c = b.o.map((q) => q[0] * So[0] + q[1] * So[1]), a0 = Math.min(...a), c0 = Math.min(...c), kx = (Math.max(...a) - a0) / wM, ky = (Math.max(...c) - c0) / dM;
+    const pt = (x, y, dx = 0, dy = 0) => { const u = a0 + x * kx + dx, v = c0 + y * ky + dy; return [u * E[0] + v * So[0], u * E[1] + v * So[1] + s]; };
+    const quad = (x0, y0, x1, y1, f = pt) => poly([f(x0, y0), f(x1, y0), f(x1, y1), f(x0, y1)]) + 'Z', put = (d, attrs) => S('path', { d, ...attrs }, bld);
+    const SHADOW = { fill: 'rgba(30,40,35,.2)', transform: 'translate(2 3)' }, WHITE = { stroke: 'rgba(255,255,255,.5)', 'stroke-width': 1 };
+    const raised = (q, fill, edge = WHITE) => { put(quad(...q), SHADOW); put(quad(...q), { fill, ...edge }); };
+    const lines = (x0, y0, x1, y1, stepX, stepY) => { let d = ''; if (stepX) for (let x = x0 + stepX; x < x1 - 0.01; x += stepX) d += poly([pt(x, y0), pt(x, y1)]); if (stepY) for (let y = y0 + stepY; y < y1 - 0.01; y += stepY) d += poly([pt(x0, y), pt(x1, y)]); return d; };
+    return { pt, quad, put, raised, lines, SHADOW, WHITE, tone };
+  };
+  // 公誠樓, read off the NLSC 2024 aerial photo (looked at for reference; nothing is copied from it): a green-netted cage on
+  // the west wing, a strip of cooling plant, then the fenced blue tennis deck with two courts and a stair head in each
+  // corner. x is metres east of the west wall, y metres south of the north wall, as measured on the photo (65.8 m × 37.8 m).
+  // The surveyed outline is a little longer (69 m), so positions are scaled to it while the courts keep their true size.
+  const ROOFS = { '公誠樓': (b, s, tone) => {
+    const { pt, quad, put, raised, lines } = roofKit(b, s, tone, 65.8, 37.8);
+    // west wing: netted cage
+    put(quad(0.6, 5, 19, 31), { fill: '#58a889', stroke: '#3f8a6e', 'stroke-width': 2 });
+    put(lines(0.6, 5, 19, 31, 2, 2), { fill: 'none', stroke: 'rgba(255,255,255,.2)', 'stroke-width': 0.8 });
+    // plant strip between the wing and the deck: a chiller box and two groups of round cooling towers
+    raised([20, 7.4, 24.4, 11], '#c4cace');
+    for (const [x, y] of [[21.3, 14.6], [23.9, 15.2], [21.2, 17.8], [23.8, 18.6], [22.4, 21.4], [21.6, 26.2], [23.6, 28.4], [21.4, 29.4]]) { const [X, Y] = W(pt(x, y));
+      S('circle', { cx: X + 2, cy: Y + 3, r: 1.15 * U, fill: 'rgba(30,40,35,.2)' }, bld); S('circle', { cx: X, cy: Y, r: 1.15 * U, fill: '#e9ecee', stroke: '#b9c0c6', 'stroke-width': 1.5 }, bld); S('circle', { cx: X, cy: Y, r: 0.5 * U, fill: '#aeb6bc' }, bld); }
+    // tennis deck: blue surround inside the fence, two green doubles courts lying east–west
+    put(quad(26.4, 0.5, 65.3, 37.3), { fill: '#7396bb', stroke: '#4f6f92', 'stroke-width': 2 });
+    for (const cy of [11, 25.1]) { const c = (dx, dy) => pt(46.7, cy, dx, dy), L = 11.885, Wd = 5.485, Sg = 4.115, Sv = 6.4;
+      put(quad(-L, -Wd, L, Wd, c), { fill: '#6fa27d' });
+      put(quad(-L, -Wd, L, Wd, c) + poly([c(-L, -Sg), c(L, -Sg)]) + poly([c(-L, Sg), c(L, Sg)]) + poly([c(-Sv, -Sg), c(-Sv, Sg)]) + poly([c(Sv, -Sg), c(Sv, Sg)]) + poly([c(-Sv, 0), c(Sv, 0)]), { fill: 'none', stroke: 'rgba(255,255,255,.88)', 'stroke-width': 1.2 });
+      put(poly([c(0, -Wd - 0.9), c(0, Wd + 0.9)]), { fill: 'none', stroke: 'rgba(28,40,56,.7)', 'stroke-width': 1.6 }); }
+    // stair heads at the four corners of the main block
+    for (const q of [[19.3, 0.4, 25.6, 6.2], [19.3, 31.4, 25.6, 37.4], [59.4, 0.6, 65.3, 6.6], [59.9, 31.2, 65.3, 37.3]]) raised(q, shade(tone, 0.9));
+    return pt(9.8, 18);
+  },
+  // 圖書館, from the same photo, on the outline corrected against the NLSC base map (38.6 m wide; 38.8 m deep counting the
+  // 1.9 m bay on the north wall). A gravel roof with two dark penthouse roofs, a walled plant bay, a hedge and a paved
+  // walk down the east side, a paved terrace and planting beds along the south, and the stair tower standing above it all.
+  // Which of the paved parts are at roof level and which a storey lower cannot be told from one photo.
+  '臺北市立大學圖書館': (b, s, tone) => {
+    const { pt, quad, put, raised, lines } = roofKit(b, s, tone, 38.6, 38.8), PAVE = '#ece6d8', GRID = { fill: 'none', stroke: 'rgba(120,105,80,.16)', 'stroke-width': 0.8 };
+    put(quad(7.4, 3.5, 23.2, 23.4) + quad(1.5, 3, 6.9, 9.5), { fill: '#cbbfa8' });                           // gravel
+    put(quad(34, 2.6, 38.1, 33) + quad(0.5, 33.6, 21, 38.2), { fill: PAVE });                                // paved walk and terrace
+    put(lines(34, 2.6, 38.1, 33, 2.05, 2) + lines(0.5, 33.6, 21, 38.2, 2, 2.3), GRID);
+    put(quad(30.3, 5, 33.7, 33), { fill: '#8fbf7f', stroke: '#74a567', 'stroke-width': 1.2 });                // hedge
+    put(quad(4, 27.4, 19.5, 32.6), { fill: '#7fae72' }); put(lines(4, 27.4, 19.5, 32.6, 1.55, 0), { fill: 'none', stroke: '#5f8f58', 'stroke-width': 2.2 });   // planting beds in rows
+    raised([2.4, 11.1, 7.2, 20.4], '#e4e1d8');                                                                // pale slab on the west side
+    for (const y of [6.5, 11.1]) raised([14, y, 22.7, y + 3.9], '#70767d', { stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1 });   // penthouse roofs
+    put(quad(24.6, 5.3, 29.9, 22.7), { fill: '#a9a69c', stroke: shade(tone, 0.8), 'stroke-width': 1.5 });     // plant bay
+    raised([25.9, 6.3, 28.9, 8.2], '#eceef0'); raised([25.6, 19.6, 28.4, 21.5], '#eceef0');
+    for (const y of [9.6, 12.8, 16]) { raised([25.5, y, 29.1, y + 2.3], '#c4cace'); for (const x of [26.4, 28.2]) { const [X, Y] = W(pt(x, y + 1.15)); S('circle', { cx: X, cy: Y, r: 0.7 * U, fill: '#8f989f' }, bld); } }
+    raised([21.2, 23.9, 29.8, 38.2], '#7d8288', { stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.2 });   // stair tower
+    return pt(15.3, 19.3);
+  },
+  // 中正堂 (64.3 m × 31.4 m with the west annex): a bare pale slab roof with panel joints, three dark units on the north
+  // edge, and lower flat roofs over the east gallery and the west annex.
+  '中正堂': (b, s, tone) => {
+    const { pt, quad, put, raised, lines } = roofKit(b, s, tone, 64.3, 31.4), LOW = { fill: '#d9d5ca', stroke: 'rgba(120,110,95,.3)', 'stroke-width': 1 };
+    put(quad(58.4, 2.4, 63.8, 28.4), LOW); put(quad(0.5, 8.3, 3.6, 24.3), LOW);
+    put(quad(3.9, 0.6, 57.6, 30.8), { fill: '#efece4', stroke: 'rgba(255,255,255,.7)', 'stroke-width': 1.5 });
+    put(lines(3.9, 0.6, 57.6, 30.8, 4.475, 5.03), { fill: 'none', stroke: 'rgba(120,110,95,.14)', 'stroke-width': 1 });
+    for (const q of [[16.3, 0.9, 18.6, 3.2], [24.8, 0.9, 28.2, 3.3], [49.7, 0.9, 52.5, 3.2]]) raised(q, '#7d8288', { stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1 });
+    return pt(31, 16.5);
+  },
+  // 行政大樓 (88.1 m × 17.4 m counting the two round stair bays on the north side): a dark tiled hip roof with one long
+  // ridge, a dome over each bay, a small cream dome east of the second one, flat-roofed end blocks, and the entrance
+  // porch on the south side (one storey, so it barely leans).
+  '行政大樓': (b, s, tone) => {
+    const { pt, quad, put, raised, lines } = roofKit(b, s, tone, 88.1, 17.4), TILE = '#8b837d', low = (x, y) => { const q = pt(x, y); return [q[0], q[1] - s * (1 - 4.5 / b.h)]; };
+    put(quad(37.4, 17.6, 52.7, 21.6, low), { fill: 'rgba(30,40,35,.2)', transform: 'translate(2 3)' }); put(quad(37.4, 17.6, 52.7, 21.6, low), { fill: '#f1efe9', stroke: '#cfcbc0', 'stroke-width': 1.2 });
+    put(quad(5.2, 4.2, 83.4, 16.8), { fill: TILE, stroke: shade(TILE, 0.82), 'stroke-width': 1.5 });
+    put(lines(5.2, 4.2, 83.4, 16.8, 2.607, 0), { fill: 'none', stroke: 'rgba(0,0,0,.09)', 'stroke-width': 1 });
+    put(poly([pt(11.5, 10.5), pt(77.1, 10.5)]) + [[5.2, 4.2, 11.5], [5.2, 16.8, 11.5], [83.4, 4.2, 77.1], [83.4, 16.8, 77.1]].map(([x, y, rx]) => poly([pt(x, y), pt(rx, 10.5)])).join(''), { fill: 'none', stroke: 'rgba(255,255,255,.4)', 'stroke-width': 1.6, 'stroke-linecap': 'round' });
+    raised([0.5, 6.6, 4.7, 14.2], '#bdb6ae'); raised([83.9, 6.8, 87.6, 14.2], '#bdb6ae');
+    for (const [x, y, rad, fill] of [[24.1, 3.9, 3, '#a39c95'], [63.2, 3.9, 3, '#a39c95'], [72.2, 5.6, 1.7, '#efe6c4']]) { const [X, Y] = W(pt(x, y));
+      S('circle', { cx: X + 2, cy: Y + 3, r: rad * U, fill: 'rgba(30,40,35,.2)' }, bld); S('circle', { cx: X, cy: Y, r: rad * U, fill, stroke: shade(fill, 0.85), 'stroke-width': 1.5 }, bld); S('circle', { cx: X - rad * U * 0.25, cy: Y - rad * U * 0.28, r: rad * U * 0.42, fill: 'rgba(255,255,255,.25)' }, bld); }
+    return pt(44, 13.6);
+  } };
   const leanOf = (b) => { let s = LEAN * b.h; const gap = Math.min(...routeM.map((p) => edgeDist(p, b.o)));
     if (gap < s + 12) { while (s > 0.05 && routeM.some((p) => p[1] > Math.min(...b.o.map((q) => q[1])) && [0.25, 0.5, 0.75, 1].some((t) => inside([p[0], p[1] - s * t], b.o) || edgeDist([p[0], p[1] - s * t], b.o) < 3.0))) s -= 0.25; }
     return Math.max(0, s); };   // a roof never leans over the visitor's route (中正堂 sits 3 m from the driveway, so it stays almost flat)
@@ -221,14 +300,15 @@ let barrier2El;
     if (wins && rLit() < (b.campus ? 0.8 : 0.55)) litWins += wins;
     const roof = o.map(([x, y]) => [x, y + s]);
     S('path', { d: poly(roof) + 'Z', fill: tone, stroke: shade(tone, 1.09), 'stroke-width': 2.4, 'stroke-linejoin': 'round' }, bld);
-    (roofPitches.get(b) || []).forEach((a) => drawPitch(a, bld, s));
+    const labelAt = ROOFS[b.n] ? ROOFS[b.n](b, s, tone) : [b.c[0], b.c[1] + s];
+    if (!ROOFS[b.n]) (roofPitches.get(b) || []).forEach((a) => drawPitch(a, bld, s));
     // roof plant: stair head, water tanks, a row of condensers, wherever there is room away from the parapet
-    if (edgeDist(b.c, o) > 4 && inside(b.c, o)) { const bx = obb(o), spot = () => { for (let n = 0; n < 12; n++) { const c = bx.at((r() * 2 - 1) * bx.ha * 0.8, (r() * 2 - 1) * bx.hb * 0.8); if (inside(c, o) && edgeDist(c, o) > 3.2 && !(roofPitches.get(b) || []).some((a) => inside(c, a.o[0]) || edgeDist(c, a.o[0]) < 3) && Math.hypot(c[0] - b.c[0], c[1] - b.c[1]) > (b.n ? 5 : 0)) return [c[0], c[1] + s]; } return null; };
+    if (!ROOFS[b.n] && edgeDist(b.c, o) > 4 && inside(b.c, o)) { const bx = obb(o), spot = () => { for (let n = 0; n < 12; n++) { const c = bx.at((r() * 2 - 1) * bx.ha * 0.8, (r() * 2 - 1) * bx.hb * 0.8); if (inside(c, o) && edgeDist(c, o) > 3.2 && !(roofPitches.get(b) || []).some((a) => inside(c, a.o[0]) || edgeDist(c, a.o[0]) < 3) && Math.hypot(c[0] - b.c[0], c[1] - b.c[1]) > (b.n ? 5 : 0)) return [c[0], c[1] + s]; } return null; };
       const ang = -Math.atan2(bx.uy, bx.ux) * 180 / Math.PI, box = (c, w, h, fill) => { const [X, Y] = W(c); rect(bld, X - w * U / 2 + 2, Y - h * U / 2 + 3, w * U, h * U, 'rgba(30,40,35,.2)', 2, { transform: `rotate(${ang.toFixed(1)} ${X.toFixed(1)} ${Y.toFixed(1)})` }); rect(bld, X - w * U / 2, Y - h * U / 2, w * U, h * U, fill, 2, { transform: `rotate(${ang.toFixed(1)} ${X.toFixed(1)} ${Y.toFixed(1)})`, stroke: 'rgba(255,255,255,.5)', 'stroke-width': 1 }); };
       const c1 = spot(); if (c1) box(c1, 4.2, 3, shade(tone, 0.9));
       const c2 = spot(); if (c2) for (const e of [-1.1, 1.1]) { const [X, Y] = W([c2[0] + e * bx.ux, c2[1] + e * bx.uy]); S('circle', { cx: X + 2, cy: Y + 3, r: 0.85 * U, fill: 'rgba(30,40,35,.2)' }, bld); S('circle', { cx: X, cy: Y, r: 0.85 * U, fill: '#e9ecee', stroke: '#b9c0c6', 'stroke-width': 1.5 }, bld); }
       if (bx.ha > 12) { const c3 = spot(); if (c3) for (const e of [-1.6, 0, 1.6]) box([c3[0] + e * bx.ux, c3[1] + e * bx.uy], 1.1, 0.9, '#c4cace'); } }
-    if (b.n) { const [x, y] = W([b.c[0], b.c[1] + s]), small = ['警衛室', '集會台', '體育器材室', '地下學生餐廳'].includes(b.n); S('text', { x, y: y + 8, 'text-anchor': 'middle', 'font-size': small ? 15 : 24, fill: 'rgba(20,30,26,.82)', stroke: 'rgba(255,255,255,.6)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, labels).textContent = SHORT[b.n] || b.n; }
+    if (b.n) { const [x, y] = W(labelAt), small = ['警衛室', '集會台', '體育器材室', '地下學生餐廳'].includes(b.n); S('text', { x, y: y + 8, 'text-anchor': 'middle', 'font-size': small ? 15 : 24, fill: 'rgba(20,30,26,.82)', stroke: 'rgba(255,255,255,.6)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, labels).textContent = SHORT[b.n] || b.n; }
   });
 
   // night: one dark wash over the ground, buildings and trees, then lit windows on top (labels and signs stay readable)

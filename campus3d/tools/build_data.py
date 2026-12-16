@@ -217,6 +217,9 @@ def build(campus):
         if d > CONTEXT_RADIUS:
             continue
         ov = overrides.get(key, {})
+        if isinstance(ov.get('outline'), dict):  # a surveyed footprint replaces the OSM one (and its centre)
+            rec['outer'] = [[tuple(p) for p in ov['outline']['v']]] + rec['outer'][1:]
+            d, c = where(rec['outer'])
         floors = ov.get('floors', {}).get('v') if isinstance(ov.get('floors'), dict) else None
         levels = num(t.get('building:levels'))
         floor_h = ov.get('floorH', {}).get('v', DEFAULT_FLOOR_H) if isinstance(ov.get('floorH'), dict) else DEFAULT_FLOOR_H
@@ -250,7 +253,7 @@ def build(campus):
             'colour': t.get('building:colour', ''), 'material': t.get('building:material', ''),
             'zone': 'campus' if d == 0 else ('near' if d < 70 else 'far'), 'dist': r2(d), 'c': [r2(c[0]), r2(c[1])],
             'style': ov.get('style', {}).get('v') if isinstance(ov.get('style'), dict) else None,
-            'ov': {k: v for k, v in ov.items() if k not in ('floors', 'floorH', 'height', 'style')},
+            'ov': {k: v for k, v in ov.items() if k not in ('floors', 'floorH', 'height', 'style', 'outline')},
             'historic': t.get('historic', '') or t.get('heritage', ''),
         })
 
@@ -344,6 +347,10 @@ def build(campus):
                     bl['h'] = r2(bl['levels'] * floor_cal + 1.1)
                     bl['floorH'] = r2(floor_cal)
                     bl['hSrc'] = 'osm:levels x lidar-calibrated storey'
+    # trees seen on the aerial photo where OSM maps none (tools/canopy.py)
+    cp = os.path.join(HERE, f'canopy_{campus}.json')
+    if os.path.exists(cp):
+        out['trees'] += [{'p': p_, 'genus': '', 'species': '', 'h': None, 'src': 'canopy'} for p_ in json.load(open(cp, encoding='utf-8'))['trees']]
     fp = os.path.join(HERE, 'cache', f'furniture_{campus}.json')
     if os.path.exists(fp):
         out['furniture'] = json.load(open(fp, encoding='utf-8'))

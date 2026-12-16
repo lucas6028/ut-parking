@@ -23,9 +23,10 @@ python tools/make_artifact.py   # 把 dist/index.html 轉成 artifact 頁面 + �
 | 天空 HDR 轉 PNG | `python tools/hdr_to_rgbe_png.py tools/cache/sky_1k.hdr public/tex/sky_rgbe.png` | RGBE PNG |
 | 光達高度與地形 | 下載內政部「分幅_臺北市20MDSM(2025)」「分幅_臺北市20MDEM(2025)」zip 到 `tools/cache/elev/`，執行 `python tools/elevation.py` | `tools/cache/elev_*.json` |
 | 街道設施 | 下載 data.taipei「臺北市人行道固定設施物」樹穴／桿類／停車類／其他設施（點、面）到 `tools/cache/sidewalk/`，執行 `python tools/sidewalk.py` | `tools/cache/furniture_*.json` |
+| 校內樹木 | `python tools/canopy.py boai` | 從國土測繪中心正射影像找出樹冠，每棵樹一個點 → `tools/canopy_boai.json` |
 | 合併 | 再跑一次 `python tools/build_data.py` | 高度、地形、設施寫入 `public/data/*.json` |
 
-`tools/overrides.json` 記錄 OSM 缺的樓層數與外觀，每個值都附來源（OSM、學校資料或街景目測）。
+`tools/overrides.json` 記錄 OSM 缺的樓層數與外觀，每個值都附來源（OSM、學校資料或街景目測）。`outline` 用來取代 OSM 畫得不準的建築外框（圖書館、公誠樓、中正堂，依國土測繪中心臺灣通用電子地圖描出）。
 
 ## 真實與推估
 
