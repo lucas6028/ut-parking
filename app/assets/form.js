@@ -47,7 +47,7 @@
         <section class="panel-card"><h2>2　活動</h2>
           <div class="field" role="radiogroup" aria-labelledby="lab-campus"><span class="lab" id="lab-campus">停車校區</span>
             <div class="seg">${UTP.CAMPUSES.map(seg).join('')}</div><span class="err" id="err-campus"></span></div>
-          <div class="row2 stack">${field('date', `活動開始日期 <span class="hint">（最早 ${min.slice(5).replace('-', '/')}）</span>`, { type: 'date', min })}${field('dateEnd', '活動結束日期 <span class="hint">（單日免填）</span>', { type: 'date', min })}</div>
+          <div class="row2 stack">${field('date', `活動開始日期 <span class="hint">（最早 ${min.slice(5).replace('-', '/')}）</span>`, { type: 'date', min })}${field('dateEnd', '活動結束日期 <span class="hint">（單日免填）</span>', { type: 'date', min, 'data-from': 'f-date' })}</div>
           <p class="note">須於活動 ${UTP.LEAD} 個工作天前提出，已扣除週末與國定假日。</p>
           ${field('event', '活動名稱')}
         </section>
