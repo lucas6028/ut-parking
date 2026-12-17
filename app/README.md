@@ -13,7 +13,7 @@
 
 ## 執行
 
-不需要建置。直接用瀏覽器開 `apply.html`（`index.html` 只是轉到這一頁），或在這個資料夾起一個靜態伺服器：
+不需要建置。直接用瀏覽器開 `index.html`（入口頁，連到申請端與審核端各頁），或在這個資料夾起一個靜態伺服器：
 
 ```sh
 npx serve .        # 或 python -m http.server

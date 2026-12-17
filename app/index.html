@@ -2,8 +2,47 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="refresh" content="0; url=apply.html">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>臺北市立大學臨時停車申請（課程作品）</title>
+<meta name="claude:search" content="臨時停車申請的課程作品網站入口，分申請端與審核端。申請端可沿校園車道邊走邊填表或用快速表單，並查看簽核進度；審核端是辦公桌場景，單位主管核章、事務組建檔車牌，也能查詢申請與審核紀錄。非官方系統，資料只存在瀏覽器。">
+<link rel="stylesheet" href="assets/site.css">
+<style>
+.hub{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:24px 0}
+.hub section{border:1px solid #d9d4c7;border-radius:12px;padding:20px;background:#fff}
+.hub h2{margin:.2em 0 .5em}
+.hub ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.hub a{display:block;padding:10px 12px;border-radius:8px;background:#f4f1e8;text-decoration:none;color:inherit}
+.hub a:hover,.hub a:focus-visible{background:#e8e3d3}
+.hub small{display:block;opacity:.7;margin-top:2px}
+</style>
 </head>
-<body><p><a href="apply.html">前往臨時停車申請</a></p></body>
+<body>
+<header class="topbar" id="topbar"></header>
+<main class="page">
+  <p class="eyebrow">課程作品</p>
+  <h1>臨時停車申請</h1>
+  <p class="lede">申請端與審核端放在同一個網站，在同一個瀏覽器裡切換就能走完整個流程：送出、單位主管核章、事務組建檔。</p>
+  <div class="hub">
+    <section>
+      <p class="eyebrow">申請端</p><h2>我要申請</h2>
+      <ul>
+        <li><a href="apply.html">開車申請<small>沿博愛校區車道前進，邊走邊填</small></a></li>
+        <li><a href="form.html">快速表單<small>同樣的欄位排成一頁</small></a></li>
+        <li><a href="status.html">我的申請<small>簽核進度、退回修改、撤回</small></a></li>
+      </ul>
+    </section>
+    <section>
+      <p class="eyebrow">審核端</p><h2>我要審核</h2>
+      <ul>
+        <li><a href="review.html">辦公桌<small>單位主管核章、事務組車牌建檔，可查詢全部申請</small></a></li>
+      </ul>
+    </section>
+  </div>
+</main>
+<footer class="sitefoot">
+  <p><strong>課程作品，非臺北市立大學官方系統。</strong>申請紀錄只存在這個瀏覽器，不會送到學校；登入為展示用。</p>
+</footer>
+<script src="assets/core.js"></script>
+<script>UTP.ui.header('index.html');</script>
+</body>
 </html>
