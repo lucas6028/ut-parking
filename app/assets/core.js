@@ -385,17 +385,16 @@
     const set = (el, v) => { el.value = v; for (const type of ['input', 'change']) el.dispatchEvent(new root.Event(type, { bubbles: true })); };
 
     function draw() {
-      const [y, m] = view, today = ymd(new Date()), lo = floor(cur), [a, b] = span(cur), sel = cur.value;
+      const [y, m] = view, today = ymd(new Date()), lo = floor(cur), [a] = span(cur), sel = cur.value;
       const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
       let cells = '';
-      for (let i = 0; i < 42; i++) {
+      for (let i = 0; i < 42; i++) {               // whole weeks: the days of the neighbouring months that share a row are shown too, dimmed
         const n = i - first.getDay() + 1;
-        if (n < 1 || n > days) { cells += '<i></i>'; continue; }
+        if (n - i % 7 > days) { cells += '<i></i>'; continue; }
         const d = new Date(y, m, n), s = ymd(d), off = s < lo, hol = HOLIDAYS.has(s);
-        const cls = ['dp-day', off && 'off', (d.getDay() === 0 || d.getDay() === 6) && 'we', hol && 'hol', s === today && 'today', s === sel && 'sel',
-          a && b && a < b && s >= a && s <= b && (s === a ? 'from' : s === b ? 'to' : 'in')].filter(Boolean).join(' ');
-        const say = `${m + 1} 月 ${n} 日 星期${WEEK[d.getDay()]}${hol ? '，國定假日' : ''}${s === today ? '，今天' : ''}${off ? '，不可選' : ''}`;
-        cells += `<button type="button" class="${cls}" data-day="${s}" tabindex="${s === at ? 0 : -1}" aria-label="${say}"${s === sel ? ' aria-pressed="true"' : ''}${off ? ' aria-disabled="true"' : ''}>${n}</button>`;
+        const cls = ['dp-day', (n < 1 || n > days) && 'out', off && 'off', (d.getDay() === 0 || d.getDay() === 6) && 'we', hol && 'hol', s === today && 'today'].filter(Boolean).join(' ');
+        const say = `${d.getMonth() + 1} 月 ${d.getDate()} 日 星期${WEEK[d.getDay()]}${hol ? '，國定假日' : ''}${s === today ? '，今天' : ''}${off ? '，不可選' : ''}`;
+        cells += `<button type="button" class="${cls}" data-day="${s}" tabindex="${s === at ? 0 : -1}" aria-label="${say}"${s === sel ? ' aria-pressed="true"' : ''}${off ? ' aria-disabled="true"' : ''}>${d.getDate()}</button>`;
       }
       const quick = lo > today ? lo : today;
       const quickText = quick === today ? '今天' : cur.dataset.from && quick === a ? '同開始日' : `最早 ${shortDate(quick)}`;
@@ -406,6 +405,17 @@
         <div class="dp-grid">${WEEK.map((w, i) => `<span${i % 6 ? '' : ' class="we"'} aria-hidden="true">${w}</span>`).join('')}${cells}</div>
         <footer><span class="dp-key">國定假日</span>
           ${sel ? '<button type="button" class="dp-act" data-pick="">清除</button>' : ''}<button type="button" class="dp-act" data-pick="${quick}">${quickText}</button></footer>`;
+      shade();
+    }
+    // Fill in the chosen day and, for a multi-day event, the band from start to end. With `hover` it shows what
+    // choosing that day would give, so the band follows the pointer or the arrow keys before anything is picked.
+    function shade(hover) {
+      let [a, b] = span(cur), sel = cur.value;
+      if (hover && (cur.dataset.from ? a : b)) { sel = hover; if (cur.dataset.from) b = hover; else a = hover; }
+      for (const btn of pop.querySelectorAll('[data-day]')) {
+        const s = btn.dataset.day, on = !!a && !!b && a < b && s >= a && s <= b;
+        btn.classList.toggle('sel', s === sel); btn.classList.toggle('from', on && s === a); btn.classList.toggle('to', on && s === b); btn.classList.toggle('in', on && s !== a && s !== b);
+      }
     }
     function place() {
       if (!pop) return;
@@ -461,6 +471,8 @@
         if (!to) return;
         e.preventDefault(); to(); go(ymd(d));
       });
+      const preview = (e) => { const b = e.target.closest?.('[data-day]'); shade(b && !b.getAttribute('aria-disabled') ? b.dataset.day : ''); };
+      pop.addEventListener('mouseover', preview); pop.addEventListener('focusin', preview); pop.addEventListener('mouseleave', () => pop && shade());
       pop.addEventListener('focusout', (e) => { if (pop && e.relatedTarget && e.relatedTarget !== cur && !pop.contains(e.relatedTarget)) close(); });
     }
 
