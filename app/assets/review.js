@@ -329,24 +329,24 @@ function buildScene() {
 
   // the two trays. Each is one focusable control; its paper is redrawn whenever the counts change.
   const tray = (id, cx) => {
-    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world), O = 198, I = 182, Z0 = 112, Z1 = 648, HT = 40, HF = 20, TOP = '#e85555';
+    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world), O = 198, I = 182, Z0 = 112, Z1 = 648, HT = 40, HF = 20, TOP = '#b0706a';
     quad(t, cx - 190, cx + 220, 92, 646, 'rgba(60,40,10,.42)', SOFT);
-    quad(t, cx - O, cx + O, Z0, Z1, '#8f1717');                                                             // footprint
-    quad(t, cx - I, cx + I, 130, 632, grad(id + 'floor', [[0, '#bb2222'], [1, '#d62828']]));               // plain red trays
+    quad(t, cx - O, cx + O, Z0, Z1, '#5f2b2a');                                                             // footprint
+    quad(t, cx - I, cx + I, 130, 632, grad(id + 'floor', [[0, '#8a4541'], [1, '#9c504b']]));               // trays in a muted brick red, so the paper is what stands out
     quad(t, cx - I, cx - I + 30, 130, 632, 'rgba(60,0,0,.2)'); quad(t, cx - I, cx + I, 600, 632, 'rgba(60,0,0,.16)');      // shade inside the walls nearer the window
-    poly(t, [P(cx - I, 632), P(cx + I, 632), P(cx + I, 632, HT), P(cx - I, 632, HT)], '#c22525'); quad(t, cx - O, cx + O, 632, Z1, TOP, {}, HT);
+    poly(t, [P(cx - I, 632), P(cx + I, 632), P(cx + I, 632, HT), P(cx - I, 632, HT)], '#914844'); quad(t, cx - O, cx + O, 632, Z1, TOP, {}, HT);
     // a side wall: whichever long face can be seen from the chair, its near end, its top
     const wall = (a, b) => {
-      if (a > 0) poly(t, [P(a, Z0), P(a, Z1), P(a, Z1, HT), P(a, Z0, HT)], '#c42a2a');
-      if (b < 0) poly(t, [P(b, Z0), P(b, Z1), P(b, Z1, HT), P(b, Z0, HT)], '#9c1c1c');
-      poly(t, [P(a, Z0), P(b, Z0), P(b, Z0, HT), P(a, Z0, HT)], '#b02020'); quad(t, a, b, Z0, Z1, TOP, {}, HT);
+      if (a > 0) poly(t, [P(a, Z0), P(a, Z1), P(a, Z1, HT), P(a, Z0, HT)], '#96504b');
+      if (b < 0) poly(t, [P(b, Z0), P(b, Z1), P(b, Z1, HT), P(b, Z0, HT)], '#733634');
+      poly(t, [P(a, Z0), P(b, Z0), P(b, Z0, HT), P(a, Z0, HT)], '#824040'); quad(t, a, b, Z0, Z1, TOP, {}, HT);
       S('path', { d: `M${P(a, Z0, HT).join(' ')}L${P(a, Z1, HT).join(' ')}`, stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.2 }, t);
     };
     const left = [cx - O, cx - I], right = [cx + I, cx + O];
     wall(...(cx < 0 ? left : right));                                                                       // the wall behind the paper
     const paper = S('g', { class: 'sheets' }, t);
     wall(...(cx < 0 ? right : left));                                                                       // and the walls in front of it
-    poly(t, [P(cx - I, Z0), P(cx + I, Z0), P(cx + I, Z0, HF), P(cx - I, Z0, HF)], grad(id + 'lip', [[0, '#c42a2a'], [1, '#9c1c1c']])); quad(t, cx - I, cx + I, Z0, 130, TOP, {}, HF);
+    poly(t, [P(cx - I, Z0), P(cx + I, Z0), P(cx + I, Z0, HF), P(cx - I, Z0, HF)], grad(id + 'lip', [[0, '#96504b'], [1, '#733634']])); quad(t, cx - I, cx + I, Z0, 130, TOP, {}, HF);
     const [lx, ly] = P(cx, 82), LX = narrow ? 170 : 120, LZ = narrow ? 44 : 58;
     quad(t, cx - LX + 6, cx + LX + 10, LZ - 8, 100, 'rgba(60,40,10,.3)', SOFT);
     quad(t, cx - LX, cx + LX, LZ, 104, '#fff', { stroke: 'rgba(0,0,0,.18)', 'stroke-width': 1 }); poly(t, [P(cx - LX, LZ), P(cx + LX, LZ), P(cx + LX, LZ - 5), P(cx - LX, LZ - 5)], '#d5d8dd');
