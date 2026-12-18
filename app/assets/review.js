@@ -2,8 +2,8 @@
 /* ============================================================================================
    Reviewer's desk: the approval side of the parking application.
    The scene is one illustrated SVG seen from the reviewer's chair. Applications waiting for this
-   reviewer are a stack of paper in the left tray; clicking it brings the top sheet up as a DOM
-   form (official layout), where it is stamped or returned and then slides into the right tray.
+   reviewer are a pile of paper on the left of the desk; clicking it brings the top sheet up as a DOM
+   form (official layout), where it is stamped or returned and then slides onto the pile on the right.
    Records are shared with the applicant pages through the store in assets/core.js.
    ============================================================================================ */
 const $ = (s, r = document) => r.querySelector(s);
@@ -327,26 +327,13 @@ function buildScene() {
     pen(0, 1, 'rgba(60,40,10,.3)', 8, { transform: 'translate(4 5)' }); pen(0, 0.9, '#013893', 8); pen(0.9, 1, '#c9cdd1', 6); pen(0.99, 1.03, '#141b2b', 2.5); pen(0, 0.2, '#012a70', 8.6); pen(0.02, 0.88, 'rgba(255,255,255,.35)', 1.6, { transform: 'translate(0 -2)' });
   }
 
-  // the two trays. Each is one focusable control; its paper is redrawn whenever the counts change.
+  // the two piles of paper, lying straight on the desk. Each is one focusable control; its paper is redrawn whenever
+  // the counts change. (They are still called trays in the code: they used to sit in letter trays.)
   const tray = (id, cx) => {
-    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world), O = 198, I = 182, Z0 = 112, Z1 = 648, HT = 40, HF = 20, TOP = '#a9adb3';
-    quad(t, cx - 190, cx + 220, 92, 646, 'rgba(60,40,10,.42)', SOFT);
-    quad(t, cx - O, cx + O, Z0, Z1, '#50545b');                                                             // footprint
-    quad(t, cx - I, cx + I, 130, 632, grad(id + 'floor', [[0, '#7b8087'], [1, '#8c9198']]));               // plain grey trays, so the paper is what stands out
-    quad(t, cx - I, cx - I + 30, 130, 632, 'rgba(20,25,35,.2)'); quad(t, cx - I, cx + I, 600, 632, 'rgba(20,25,35,.16)');      // shade inside the walls nearer the window
-    poly(t, [P(cx - I, 632), P(cx + I, 632), P(cx + I, 632, HT), P(cx - I, 632, HT)], '#838890'); quad(t, cx - O, cx + O, 632, Z1, TOP, {}, HT);
-    // a side wall: whichever long face can be seen from the chair, its near end, its top
-    const wall = (a, b) => {
-      if (a > 0) poly(t, [P(a, Z0), P(a, Z1), P(a, Z1, HT), P(a, Z0, HT)], '#8a8f96');
-      if (b < 0) poly(t, [P(b, Z0), P(b, Z1), P(b, Z1, HT), P(b, Z0, HT)], '#666b72');
-      poly(t, [P(a, Z0), P(b, Z0), P(b, Z0, HT), P(a, Z0, HT)], '#757a81'); quad(t, a, b, Z0, Z1, TOP, {}, HT);
-      S('path', { d: `M${P(a, Z0, HT).join(' ')}L${P(a, Z1, HT).join(' ')}`, stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.2 }, t);
-    };
-    const left = [cx - O, cx - I], right = [cx + I, cx + O];
-    wall(...(cx < 0 ? left : right));                                                                       // the wall behind the paper
+    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world), at = sheetAt(cx, 0);
+    poly(t, [at(-0.5, -0.5, 2), at(0.5, -0.5, 2), at(0.5, 0.5, 2), at(-0.5, 0.5, 2)], 'rgba(90,60,20,.07)', { stroke: 'rgba(90,60,20,.4)', 'stroke-width': 1.5, 'stroke-dasharray': '7 7' });      // where the pile goes, seen when it is empty
+    quad(t, cx - 198, cx + 198, 112, 648, 'transparent');                                                    // the whole spot can be clicked
     const paper = S('g', { class: 'sheets' }, t);
-    wall(...(cx < 0 ? right : left));                                                                       // and the walls in front of it
-    poly(t, [P(cx - I, Z0), P(cx + I, Z0), P(cx + I, Z0, HF), P(cx - I, Z0, HF)], grad(id + 'lip', [[0, '#8a8f96'], [1, '#666b72']])); quad(t, cx - I, cx + I, Z0, 130, TOP, {}, HF);
     const [lx, ly] = P(cx, 82), LX = narrow ? 170 : 120, LZ = narrow ? 44 : 58;
     quad(t, cx - LX + 6, cx + LX + 10, LZ - 8, 100, 'rgba(60,40,10,.3)', SOFT);
     quad(t, cx - LX, cx + LX, LZ, 104, '#fff', { stroke: 'rgba(0,0,0,.18)', 'stroke-width': 1 }); poly(t, [P(cx - LX, LZ), P(cx + LX, LZ), P(cx + LX, LZ - 5), P(cx - LX, LZ - 5)], '#d5d8dd');
@@ -363,7 +350,7 @@ function buildScene() {
   fit(); refresh();
 }
 
-// A sheet of paper lying in a tray: slightly askew, k sheets up the stack. corner(u, v, drop) is a point of it, with
+// A sheet of paper lying in its pile: slightly askew, k sheets up the stack. corner(u, v, drop) is a point of it, with
 // u and v running -0.5…0.5 across and along the sheet and `drop` the distance below it.
 const sheetAt = (cx, k) => {
   const a = ((k * 37) % 7 - 3) * 0.013, ox = ((k * 53) % 9 - 4) * 2.2, ca = Math.cos(a), sa = Math.sin(a);
@@ -375,10 +362,11 @@ function sheetPoly(parent, cx, k, fill, extra = {}, [u0, u1, v0, v1] = [-0.5, 0.
 }
 function drawStack(t, n, stamped) {
   t.paper.textContent = '';
+  t.el.querySelector('polygon').style.display = n > 0 ? 'none' : '';      // the dashed outline marks an empty spot only
   const shown = Math.min(n, 14), side = t.cx < 0 ? 0.5 : -0.5, EDGE = { stroke: 'rgba(40,30,10,.22)', 'stroke-width': 0.6 };
   for (let k = 0; k < shown; k++) {
     const c = sheetAt(t.cx, k), drop = k ? GAP : 2;
-    if (!k) poly(t.paper, [c(-0.5, -0.5, 2), c(0.5, -0.5, 2), c(0.5, 0.5, 2), c(-0.5, 0.5, 2)], 'rgba(20,25,35,.3)', { transform: `translate(${7 + shown} ${4 + shown * 0.6})` });      // shadow on the tray floor, longer under a taller stack
+    if (!k) poly(t.paper, [c(-0.5, -0.5, 2), c(0.5, -0.5, 2), c(0.5, 0.5, 2), c(-0.5, 0.5, 2)], 'rgba(60,40,10,.42)', { transform: `translate(${8 + shown} ${5 + shown * 0.6})`, filter: 'url(#soft)' });      // shadow on the desk, longer under a taller pile
     // the thickness under this sheet, on the two sides that face the chair
     poly(t.paper, [c(side, -0.5), c(side, 0.5), c(side, 0.5, drop), c(side, -0.5, drop)], '#d2cbb8', EDGE);
     poly(t.paper, [c(-0.5, -0.5), c(0.5, -0.5), c(0.5, -0.5, drop), c(-0.5, -0.5, drop)], '#e4decd', EDGE);
