@@ -68,7 +68,7 @@ const blob = (p, x, y, rad, tone, rot = 0) => {
   S('path', { d: d + 'Z', fill: tone, stroke: shade(tone, 0.8), 'stroke-width': 1.2 }, p);
   S('circle', { cx: x - rad * 0.25, cy: y - rad * 0.28, r: rad * 0.45, fill: 'rgba(255,255,255,.2)' }, p);
 };
-const SHEET_W = 330, SHEET_D = 460, SHEET_Z = 380, GAP = 7;
+const SHEET_W = 330, SHEET_D = 460, SHEET_Z = 380, GAP = 7, BOARD = 7;      // BOARD: thickness of the clipboard under each pile
 let TRAY = 330, dyn = {};
 
 function buildScene() {
@@ -327,20 +327,22 @@ function buildScene() {
     pen(0, 1, 'rgba(60,40,10,.3)', 8, { transform: 'translate(4 5)' }); pen(0, 0.9, '#013893', 8); pen(0.9, 1, '#c9cdd1', 6); pen(0.99, 1.03, '#141b2b', 2.5); pen(0, 0.2, '#012a70', 8.6); pen(0.02, 0.88, 'rgba(255,255,255,.35)', 1.6, { transform: 'translate(0 -2)' });
   }
 
-  // the two piles of paper, lying straight on the desk. Each is one focusable control; its paper is redrawn whenever
-  // the counts change. (They are still called trays in the code: they used to sit in letter trays.)
+  // the two piles of paper, each on a clipboard. Each is one focusable control; its paper and the clip holding it are
+  // redrawn whenever the counts change. (They are still called trays in the code: they used to sit in letter trays.)
   const tray = (id, cx) => {
-    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world), at = sheetAt(cx, 0);
-    poly(t, [at(-0.5, -0.5, 2), at(0.5, -0.5, 2), at(0.5, 0.5, 2), at(-0.5, 0.5, 2)], 'rgba(90,60,20,.07)', { stroke: 'rgba(90,60,20,.4)', 'stroke-width': 1.5, 'stroke-dasharray': '7 7' });      // where the pile goes, seen when it is empty
+    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world);
+    quad(t, cx - 176, cx + 206, 122, 650, 'rgba(60,40,10,.42)', SOFT);
     quad(t, cx - 198, cx + 198, 112, 648, 'transparent');                                                    // the whole spot can be clicked
-    const paper = S('g', { class: 'sheets' }, t);
+    box(t, cx - 186, cx + 186, 138, 652, 0, BOARD, { top: grad(id + 'board', [[0, '#7d5f40'], [1, '#93714d']]), front: '#644a30', side: '#553e28' });
+    S('path', { d: `M${P(cx - 186, 138, BOARD).join(' ')}L${P(cx + 186, 138, BOARD).join(' ')}`, stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1.2 }, t);
+    const paper = S('g', { class: 'sheets' }, t), clip = S('g', { class: 'sheets' }, t);
     const [lx, ly] = P(cx, 82), LX = narrow ? 170 : 120, LZ = narrow ? 44 : 58;
     quad(t, cx - LX + 6, cx + LX + 10, LZ - 8, 100, 'rgba(60,40,10,.3)', SOFT);
     quad(t, cx - LX, cx + LX, LZ, 104, '#fff', { stroke: 'rgba(0,0,0,.18)', 'stroke-width': 1 }); poly(t, [P(cx - LX, LZ), P(cx + LX, LZ), P(cx + LX, LZ - 5), P(cx - LX, LZ - 5)], '#d5d8dd');
     const label = S('text', { x: lx, y: ly + (narrow ? 14 : 7), 'text-anchor': 'middle', 'font-size': narrow ? 30 : 20, fill: '#141b2b' }, t);   // phone: the scene is drawn at under half size, so the label is larger
     const a = P(cx - 215, 40), b = P(cx + 215, 40), c = P(cx, 660, 90);
     rect(t, a[0], c[1], b[0] - a[0], a[1] - c[1], 'none', 16, { class: 'ring', stroke: '#013893', 'stroke-width': 4, 'stroke-dasharray': '2 10', 'stroke-linecap': 'round' });
-    return { el: t, paper, label, cx };
+    return { el: t, paper, clip, label, cx };
   };
   dyn.inbox = tray('in-hot', -TRAY); dyn.outbox = tray('out-hot', TRAY);
   for (const [t, fn] of [[dyn.inbox, () => openTop()], [dyn.outbox, () => openOut()]]) {
@@ -354,19 +356,26 @@ function buildScene() {
 // u and v running -0.5…0.5 across and along the sheet and `drop` the distance below it.
 const sheetAt = (cx, k) => {
   const a = ((k * 37) % 7 - 3) * 0.013, ox = ((k * 53) % 9 - 4) * 2.2, ca = Math.cos(a), sa = Math.sin(a);
-  return (u, v, drop = 0) => { const x = u * SHEET_W, z = v * SHEET_D; return P(cx + ox + x * ca - z * sa, SHEET_Z + x * sa + z * ca, 2 + k * GAP - drop); };
+  return (u, v, drop = 0) => { const x = u * SHEET_W, z = v * SHEET_D; return P(cx + ox + x * ca - z * sa, SHEET_Z + x * sa + z * ca, BOARD + 2 + k * GAP - drop); };
 };
 function sheetPoly(parent, cx, k, fill, extra = {}, [u0, u1, v0, v1] = [-0.5, 0.5, -0.5, 0.5]) {
   const c = sheetAt(cx, k);
   return poly(parent, [c(u0, v0), c(u1, v0), c(u1, v1), c(u0, v1)], fill, extra);
 }
 function drawStack(t, n, stamped) {
-  t.paper.textContent = '';
-  t.el.querySelector('polygon').style.display = n > 0 ? 'none' : '';      // the dashed outline marks an empty spot only
+  t.paper.textContent = ''; t.clip.textContent = '';
+  { // the spring clip at the far end, resting on whatever is under it
+    const h = BOARD + (n > 0 ? 2 + (Math.min(n, 14) - 1) * GAP : 0), c = t.cx, face = (X0, X1, Z, h0, h1, fill) => poly(t.clip, [P(X0, Z, h0), P(X1, Z, h0), P(X1, Z, h1), P(X0, Z, h1)], fill);
+    quad(t.clip, c - 60, c + 70, 588, 640, 'rgba(40,25,5,.28)', {}, h);
+    face(c - 64, c + 64, 596, h, h + 5, '#8d969c'); quad(t.clip, c - 64, c + 64, 596, 644, '#cfd4d7', { stroke: '#9aa3a8', 'stroke-width': 1 }, h + 5);
+    quad(t.clip, c - 64, c + 64, 596, 606, 'rgba(255,255,255,.45)', {}, h + 5);
+    face(c - 36, c + 36, 618, h + 5, h + 22, '#aab2b7'); quad(t.clip, c - 36, c + 36, 618, 644, '#e3e6e8', { stroke: '#9aa3a8', 'stroke-width': 1 }, h + 22);
+    const o = disc(c, 631, h + 22, 9); S('ellipse', { cx: o.cx, cy: o.cy, rx: o.rx, ry: o.ry, fill: '#7d5f40', stroke: '#9aa3a8', 'stroke-width': 1 }, t.clip);
+  }
   const shown = Math.min(n, 14), side = t.cx < 0 ? 0.5 : -0.5, EDGE = { stroke: 'rgba(40,30,10,.22)', 'stroke-width': 0.6 };
   for (let k = 0; k < shown; k++) {
     const c = sheetAt(t.cx, k), drop = k ? GAP : 2;
-    if (!k) poly(t.paper, [c(-0.5, -0.5, 2), c(0.5, -0.5, 2), c(0.5, 0.5, 2), c(-0.5, 0.5, 2)], 'rgba(60,40,10,.42)', { transform: `translate(${8 + shown} ${5 + shown * 0.6})`, filter: 'url(#soft)' });      // shadow on the desk, longer under a taller pile
+    if (!k) poly(t.paper, [c(-0.5, -0.5, 2), c(0.5, -0.5, 2), c(0.5, 0.5, 2), c(-0.5, 0.5, 2)], 'rgba(40,25,5,.4)', { transform: `translate(${6 + shown} ${3 + shown * 0.6})` });      // shadow on the board, longer under a taller pile
     // the thickness under this sheet, on the two sides that face the chair
     poly(t.paper, [c(side, -0.5), c(side, 0.5), c(side, 0.5, drop), c(side, -0.5, drop)], '#d2cbb8', EDGE);
     poly(t.paper, [c(-0.5, -0.5), c(0.5, -0.5), c(0.5, -0.5, drop), c(-0.5, -0.5, drop)], '#e4decd', EDGE);
@@ -376,7 +385,7 @@ function drawStack(t, n, stamped) {
     for (const [v, u1] of [[0.27, 0.36], [0.2, 0.36], [0.13, 0.36], [0.02, 0.36], [-0.05, 0.36], [-0.12, 0.2]]) sheetPoly(t.paper, t.cx, k, 'rgba(23,35,31,.2)', {}, [-0.38, u1, v, v + 0.025]);
     for (let i = 0; i < 3; i++) sheetPoly(t.paper, t.cx, k, 'none', { stroke: 'rgba(23,35,31,.4)', 'stroke-width': 1.1 }, [-0.38 + i * 0.255, -0.38 + (i + 1) * 0.255, -0.4, -0.22]);
     sheetPoly(t.paper, t.cx, k, '#7b8494', {}, [-0.45, -0.39, 0.43, 0.442]);                                // staple
-    if (stamped) { const d = disc(t.cx, SHEET_Z - 140, 2 + k * GAP, 30), [x, y] = c(0, -0.305); S('ellipse', { cx: x, cy: y, rx: d.rx, ry: d.ry, fill: 'rgba(232,85,61,.1)', stroke: '#e8553d', 'stroke-width': 3 }, t.paper); }
+    if (stamped) { const d = disc(t.cx, SHEET_Z - 140, BOARD + 2 + k * GAP, 30), [x, y] = c(0, -0.305); S('ellipse', { cx: x, cy: y, rx: d.rx, ry: d.ry, fill: 'rgba(232,85,61,.1)', stroke: '#e8553d', 'stroke-width': 3 }, t.paper); }
   }
 }
 // The monitor shows the plate-recognition system this desk feeds: a small app window with the allow-list, drawn from
