@@ -31,16 +31,43 @@ const undo = (id) => store.undo(id, rstate.role);
 
 /* ---------- the desk ----------
    Desk surface is a plane seen in one-point perspective: X = left/right from the chair, Z = distance from the
-   front edge, h = height above the desk. Everything lying on the desk is projected through P(); things that
-   stand up (monitor, mug, plant) are drawn straight on at the spot where they touch the desk. */
+   front edge, h = height above the desk. Everything on the desk is projected through P(): boxes show the faces
+   turned to the chair, round things are stacks of ellipses. Only the monitor is drawn straight on. Light comes
+   from the window at the back left, so shadows fall to the right and toward the chair. */
 const NS = 'http://www.w3.org/2000/svg';
 const svg = $('#scene'), world = $('#world');
 function S(tag, attrs, parent) { const el = document.createElementNS(NS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); if (parent) parent.appendChild(el); return el; }
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const shade = (hex, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
 const HORIZON = 150, FRONT = 900, DEPTH = 900, BACK = 1210;
-const P = (X, Z, h = 0) => { const s = 1 / (1 + Z / DEPTH); return [800 + X * s, HORIZON + (FRONT - HORIZON) * s - h * s]; };
+const sc = (Z) => 1 / (1 + Z / DEPTH);
+const P = (X, Z, h = 0) => { const s = sc(Z); return [800 + X * s, HORIZON + (FRONT - HORIZON) * s - h * s]; };
+// a circle of radius r lying flat at height h: the ellipse it is seen as
+const disc = (X, Z, h, r) => { const s = sc(Z), [cx, cy] = P(X, Z, h); return { cx, cy, rx: r * s, ry: r * s * s * (FRONT - HORIZON - h) / DEPTH }; };
 const pts = (a) => a.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-const quad = (p, X0, X1, Z0, Z1, fill, extra = {}, h = 0) => S('polygon', { points: pts([P(X0, Z0, h), P(X1, Z0, h), P(X1, Z1, h), P(X0, Z1, h)]), fill, ...extra }, p);
+const poly = (p, a, fill, extra = {}) => S('polygon', { points: pts(a), fill, ...extra }, p);
+const quad = (p, X0, X1, Z0, Z1, fill, extra = {}, h = 0) => poly(p, [P(X0, Z0, h), P(X1, Z0, h), P(X1, Z1, h), P(X0, Z1, h)], fill, extra);
 const rect = (p, x, y, w, h, fill, rx = 0, extra = {}) => S('rect', { x, y, width: w, height: h, fill, rx, ...extra }, p);
+// a box standing on the desk: whichever side faces the chair, then the front and the top
+const box = (p, X0, X1, Z0, Z1, h0, h1, c) => {
+  for (const X of [X0 > 0 ? X0 : null, X1 < 0 ? X1 : null]) if (X !== null) poly(p, [P(X, Z0, h0), P(X, Z1, h0), P(X, Z1, h1), P(X, Z0, h1)], c.side);
+  poly(p, [P(X0, Z0, h0), P(X1, Z0, h0), P(X1, Z0, h1), P(X0, Z0, h1)], c.front);
+  return quad(p, X0, X1, Z0, Z1, c.top, {}, h1);
+};
+// an upright cylinder (r1 ≠ r: tapered): its side, then its top; returns the top ellipse
+const cyl = (p, X, Z, r, h0, h1, fill, top, r1 = r) => {
+  const a = disc(X, Z, h0, r), b = disc(X, Z, h1, r1);
+  S('path', { d: `M${a.cx - a.rx} ${a.cy}A${a.rx} ${a.ry} 0 0 0 ${a.cx + a.rx} ${a.cy}L${b.cx + b.rx} ${b.cy}L${b.cx - b.rx} ${b.cy}Z`, fill }, p);
+  if (top) S('ellipse', { cx: b.cx, cy: b.cy, rx: b.rx, ry: b.ry, fill: top }, p);
+  return b;
+};
+// a scalloped crown of leaves with a highlight, as the trees on the applicant's map
+const blob = (p, x, y, rad, tone, rot = 0) => {
+  const n = 8; let d = '';
+  for (let k = 0; k <= n; k++) { const a = rot + k / n * Math.PI * 2, px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad; d += k ? `A${(rad * 0.45).toFixed(1)} ${(rad * 0.45).toFixed(1)} 0 0 1 ${px.toFixed(1)} ${py.toFixed(1)}` : `M${px.toFixed(1)} ${py.toFixed(1)}`; }
+  S('path', { d: d + 'Z', fill: tone, stroke: shade(tone, 0.8), 'stroke-width': 1.2 }, p);
+  S('circle', { cx: x - rad * 0.25, cy: y - rad * 0.28, r: rad * 0.45, fill: 'rgba(255,255,255,.2)' }, p);
+};
 const SHEET_W = 330, SHEET_D = 460, SHEET_Z = 380, GAP = 7;
 let TRAY = 330, dyn = {};
 
@@ -52,101 +79,277 @@ function buildScene() {
   const g = () => S('g', {}, deco);
   const defs = S('defs', {}, deco);
   const [, backY] = P(0, BACK);
+  const r = rng(7);
+
+  // paint: gradients, soft shadows and a little texture, so nothing on the desk is one flat fill
+  const grad = (id, stops, at = { x1: 0, y1: 0, x2: 0, y2: 1 }) => { const el = S('r' in at ? 'radialGradient' : 'linearGradient', { id, ...at }, defs); for (const [o, c, a = 1] of stops) S('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, el); return `url(#${id})`; };
+  const ACROSS = { x1: 0, y1: 0, x2: 1, y2: 0 };
+  let nid = 0;
+  const round = (base) => grad('rd' + nid++, [[0, shade(base, 1.16)], [0.3, base], [1, shade(base, 0.66)]], ACROSS);      // something round, lit from the window on the left
+  const down = (a, b) => grad('dn' + nid++, [[0, a], [1, b]]);
+  const SH = grad('sh', [[0, '#3c2808', 0.42], [0.55, '#3c2808', 0.18], [1, '#3c2808', 0]], { r: 0.5 });
+  const WALLSH = 'rgba(40,50,70,.2)';
+  S('feGaussianBlur', { stdDeviation: 6 }, S('filter', { id: 'soft', x: '-30%', y: '-30%', width: '160%', height: '160%' }, defs));
+  const SOFT = { filter: 'url(#soft)' };
+  const pattern = (id, size, build) => { const p = S('pattern', { id, width: size, height: size, patternUnits: 'userSpaceOnUse' }, defs); build(p, size); return `url(#${id})`; };
+  const WEAVE = pattern('weave', 5, (p) => { S('path', { d: 'M0 5L5 0', stroke: 'rgba(255,255,255,.07)', 'stroke-width': 0.8 }, p); S('path', { d: 'M0 0L5 5', stroke: 'rgba(0,0,0,.06)', 'stroke-width': 0.8 }, p); });
+  const CORK = pattern('cork', 16, (p, s) => { rect(p, 0, 0, s, s, '#c99b63'); for (const [x, y, c] of [[3, 4, '#b98850'], [11, 2, '#d7ad78'], [7, 10, '#b98850'], [14, 13, '#d7ad78'], [2, 13, '#bd8d55']]) S('circle', { cx: x, cy: y, r: 1.1, fill: c }, p); });
+  // the shadow something standing at (X, Z) throws on the desk: toward the chair and away from the window
+  const shadow = (p, X, Z, rad, k = 1) => { const d = disc(X + rad * 0.35, Z - rad * 0.2, 0, rad * 1.5); return S('ellipse', { cx: d.cx, cy: d.cy, rx: d.rx, ry: d.ry * k, fill: SH }, p); };
+  const pin = (p, x, y, col) => { S('circle', { cx: x + 1.5, cy: y + 2.5, r: 4.2, fill: 'rgba(0,0,0,.25)' }, p); S('circle', { cx: x, cy: y, r: 4.2, fill: col }, p); S('circle', { cx: x - 1.3, cy: y - 1.3, r: 1.4, fill: 'rgba(255,255,255,.7)' }, p); };
+  // a sheet pinned to a board: hangs a few degrees off square and throws a small shadow
+  const note = (p, x, y, w, h, fill, rot, pinCol) => { const n = S('g', { transform: `rotate(${rot} ${x + w / 2} ${y})` }, p); rect(n, x + 2, y + 3, w, h, 'rgba(30,25,10,.25)', 1); rect(n, x, y, w, h, fill, 1); n.pin = () => pin(n, x + w / 2, y + 5, pinCol); return n; };
+  const lines = (p, x, y, w, n, gap = 7, col = 'rgba(20,27,43,.3)') => { let d = ''; for (let i = 0; i < n; i++) d += `M${x} ${y + i * gap}h${i === n - 1 ? w * 0.6 : w}`; S('path', { d, stroke: col, 'stroke-width': 1.6, 'stroke-linecap': 'round' }, p); };
 
   // Behind the desk is the office itself: its wall, and the window onto the university.
   {
     // wall and desk run far past the designed frame, so any window shape shows wall above
     rect(deco, -3000, -4000, 7600, 4000 + backY, '#e9ecf1');
+    rect(deco, -3000, backY - 420, 7600, 420, grad('wallg', [[0, '#7a849a', 0], [1, '#7a849a', 0.16]]));
+    S('ellipse', { cx: 350, cy: 210, rx: 470, ry: 360, fill: grad('daylight', [[0, '#fff', 0.7], [1, '#fff', 0]], { r: 0.5 }) }, deco);      // daylight spilling round the window
     rect(deco, -3000, backY - 46, 7600, 46, '#dde1e8');
-    // window onto the campus: the same greens, cream buildings and red visitor car as the applicant page
-    { const w = g(), x = 190, y = 70, W = 320, H = 300;
-      S('rect', { x, y, width: W, height: H, rx: 6 }, S('clipPath', { id: 'win' }, defs));
+    // window onto the campus, set back into the wall: seen from the chair it shows its left jamb and the inner sill
+    { const w = g(), x = 190, y = 70, W = 320, H = 300, K = 0.955, VX = 800, VY = HORIZON, far = ([px, py]) => [VX + (px - VX) * K, VY + (py - VY) * K];
+      S('rect', { x, y, width: W, height: H }, S('clipPath', { id: 'win' }, defs));
+      rect(w, x - 8, y - 4, W + 34, H + 40, WALLSH, 10, SOFT);
+      rect(w, x - 15, y - 15, W + 30, H + 30, '#fff', 8, { stroke: 'rgba(40,50,70,.18)', 'stroke-width': 1.5 });
       const v = S('g', { 'clip-path': 'url(#win)' }, w);
-      rect(v, x, y, W, H, '#d4e9f3'); S('ellipse', { cx: x + 250, cy: y + 62, rx: 46, ry: 13, fill: '#fff', opacity: .8 }, v); S('ellipse', { cx: x + 70, cy: y + 40, rx: 34, ry: 10, fill: '#fff', opacity: .7 }, v);
-      for (const [cx, r, c] of [[20, 46, '#9cc28a'], [96, 38, '#86b377'], [300, 50, '#9cc28a'], [236, 34, '#86b377']]) S('circle', { cx: x + cx, cy: y + 190, r, fill: c }, v);
-      rect(v, x + 92, y + 96, 170, 124, '#f0ecdf'); rect(v, x + 84, y + 88, 186, 12, '#c9c2ae', 2);
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) rect(v, x + 104 + c * 26, y + 110 + r * 32, 15, 19, 'rgba(39, 51, 63, .55)', 1.5);
-      rect(v, x, y + 220, W, 34, '#c3dcae'); rect(v, x, y + 250, W, 50, '#b9bdc0'); S('path', { d: `M${x} ${y + 275}H${x + W}`, stroke: '#fff', 'stroke-width': 2.5, 'stroke-dasharray': '18 14' }, v);
-      for (const cx of [44, 284]) { rect(v, x + cx - 3, y + 214, 6, 26, '#7a6248'); S('circle', { cx: x + cx, cy: y + 204, r: 24, fill: '#6fa863' }, v); }
-      rect(v, x + 150, y + 254, 66, 15, '#e8553d', 6); S('path', { d: `M${x + 162} ${y + 254}q4 -12 14 -12h14q9 0 14 12z`, fill: '#e8553d' }, v); S('path', { d: `M${x + 167} ${y + 253}q3 -8 9 -8h6v8zM${x + 185} ${y + 245}h5q6 0 9 8h-14z`, fill: '#27333f' }, v);
-      for (const cx of [164, 203]) S('circle', { cx: x + cx, cy: y + 270, r: 6, fill: '#1f2327' }, v);
-      rect(w, x - 7, y - 7, W + 14, H + 14, 'none', 8, { stroke: '#fff', 'stroke-width': 14 }); S('path', { d: `M${x + W / 2} ${y}V${y + H}M${x} ${y + 150}H${x + W}`, stroke: '#fff', 'stroke-width': 8 }, w);
-      rect(w, x - 22, y + H + 7, W + 44, 12, '#f6f4ec', 3); rect(w, x - 7, y - 7, W + 14, H + 14, 'none', 8, { stroke: 'rgba(0,0,0,.08)', 'stroke-width': 1.5 }); }
+      const o = S('g', { transform: `translate(${VX} ${VY}) scale(${K}) translate(${-VX} ${-VY})` }, v);      // the glass, and everything outside it
+      rect(o, x, y, W + 20, H, grad('sky', [[0, '#b9dcf0'], [1, '#e8f4f8']]));
+      for (const [cx, cy, s] of [[250, 58, 1], [78, 36, 0.75], [176, 92, 0.5]]) { const c = S('g', { opacity: 0.9 }, o); for (const [dx, dy, rx, ry] of [[0, 0, 46, 12], [-22, -8, 22, 11], [14, -11, 26, 13]]) S('ellipse', { cx: x + cx + dx * s, cy: y + cy + dy * s, rx: rx * s, ry: ry * s, fill: '#fff' }, c); }
+      rect(o, x - 4, y + 128, 62, 100, '#d5dade'); for (let i = 0; i < 4; i++) rect(o, x + 2, y + 138 + i * 18, 50, 7, 'rgba(60,80,100,.22)');      // a taller block further off
+      for (const [cx, rad, c] of [[20, 46, '#9cc28a'], [96, 38, '#86b377'], [300, 50, '#9cc28a'], [236, 34, '#86b377']]) blob(o, x + cx, y + 190, rad, c, cx);
+      // the building opposite: lit front, shaded side wall, a parapet with its own shadow
+      poly(o, [[x + 262, y + 96], [x + 296, y + 108], [x + 296, y + 220], [x + 262, y + 220]], '#d3cdba');
+      for (let i = 0; i < 3; i++) poly(o, [[x + 269, y + 112 + i * 32], [x + 289, y + 117 + i * 32], [x + 289, y + 134 + i * 32], [x + 269, y + 131 + i * 32]], 'rgba(39,51,63,.5)');
+      rect(o, x + 92, y + 96, 170, 124, grad('bldg', [[0, '#f5f1e5'], [1, '#e9e4d3']]));
+      rect(o, x + 92, y + 100, 170, 7, 'rgba(60,50,30,.13)');
+      poly(o, [[x + 270, y + 88], [x + 304, y + 100], [x + 304, y + 111], [x + 270, y + 100]], '#b3ac98'); rect(o, x + 84, y + 88, 186, 12, '#c9c2ae', 2); rect(o, x + 84, y + 88, 186, 3, 'rgba(255,255,255,.45)', 2);
+      for (let row = 0; row < 3; row++) for (let c = 0; c < 6; c++) { const wx = x + 104 + c * 26, wy = y + 110 + row * 32;
+        rect(o, wx, wy, 15, 19, 'rgba(39,51,63,.58)', 1.5); poly(o, [[wx, wy + 19], [wx, wy + 9], [wx + 9, wy], [wx + 15, wy], [wx + 15, wy + 3]], 'rgba(255,255,255,.14)'); rect(o, wx - 1.5, wy + 19, 18, 2.5, '#fbf9f1'); }
+      rect(o, x, y + 220, W + 20, 34, '#c3dcae'); rect(o, x, y + 250, W + 20, 50, '#b9bdc0'); S('path', { d: `M${x} ${y + 275}H${x + W + 20}`, stroke: '#fff', 'stroke-width': 2.5, 'stroke-dasharray': '18 14' }, o);
+      for (const cx of [44, 284]) { rect(o, x + cx - 3, y + 206, 6, 34, '#7a6248'); blob(o, x + cx, y + 196, 27, '#6fa863', cx); }
+      rect(o, x + 150, y + 254, 66, 15, '#e8553d', 6); S('path', { d: `M${x + 162} ${y + 254}q4 -12 14 -12h14q9 0 14 12z`, fill: '#e8553d' }, o); S('path', { d: `M${x + 167} ${y + 253}q3 -8 9 -8h6v8zM${x + 185} ${y + 245}h5q6 0 9 8h-14z`, fill: '#27333f' }, o);
+      for (const cx of [164, 203]) S('circle', { cx: x + cx, cy: y + 270, r: 6, fill: '#1f2327' }, o);
+      // glazing bars, then the light on the glass itself
+      for (const d of [`M${x + W / 2} ${y}V${y + H}`, `M${x} ${y + 150}H${x + W + 20}`]) { S('path', { d, stroke: 'rgba(40,50,70,.25)', 'stroke-width': 9, transform: 'translate(2.5 2.5)' }, o); S('path', { d, stroke: '#fff', 'stroke-width': 8 }, o); }
+      for (const [a, b, op] of [[40, 96, 0.2], [118, 138, 0.13], [250, 330, 0.1]]) poly(v, [[x + a + 90, y], [x + b + 90, y], [x + b - 60, y + H], [x + a - 60, y + H]], '#fff', { opacity: op });
+      // the reveal: jamb, head and inner sill between the wall face and the glass
+      const [gx, gy0] = far([x, y]), [, gy1] = far([x, y + H]);
+      poly(v, [[x, y], [gx, gy0], [gx, gy1], [x, y + H]], grad('jamb', [[0, '#c5cbd5'], [1, '#e1e4ea']], ACROSS));
+      poly(v, [[x, y], [x + W, y], [x + W, gy0], [gx, gy0]], '#bcc3ce');
+      poly(v, [[x, y + H], [gx, gy1], [x + W, gy1], [x + W, y + H]], '#f7f7f4');
+      // roller blind, drawn a third of the way down, and its cord
+      rect(v, gx, y + 40, W, 12, grad('blindsh', [[0, '#28323f', 0.22], [1, '#28323f', 0]]));
+      rect(v, gx - 2, y, W, 36, grad('blind', [[0, '#e4dfd0'], [0.5, '#f6f2e6'], [1, '#ece7d8']])); for (let i = 1; i < 4; i++) rect(v, gx, y + i * 9, W, 1, 'rgba(90,80,50,.1)');
+      rect(v, gx - 2, y + 35, W, 6, '#cfc9b8', 2); rect(v, gx - 2, y + 35, W, 2, 'rgba(255,255,255,.5)', 1);
+      S('path', { d: `M${x + W - 26} ${y + 41}V${y + 118}`, stroke: '#a9a393', 'stroke-width': 1.6 }, v); S('circle', { cx: x + W - 26, cy: y + 121, r: 3.5, fill: '#f3f1ea', stroke: '#a9a393' }, v);
+      // casing edge and the sill board that sticks out below
+      rect(w, x, y, W, H, 'none', 0, { stroke: 'rgba(40,50,70,.22)', 'stroke-width': 1.2 });
+      rect(w, x - 26, y + H + 34, W + 56, 10, WALLSH, 3, SOFT); poly(w, [[x - 15, y + H + 15], [x + W + 15, y + H + 15], [x + W + 26, y + H + 25], [x - 26, y + H + 25]], '#fbfaf5'); rect(w, x - 26, y + H + 25, W + 52, 9, '#dcd8cc', 2); }
+    // notice board on the wall to the right of the clock
+    { const c = g(), x = 1062, y = 62, W = 236, H = 158;
+      rect(c, x + 6, y + 9, W, H, WALLSH, 4, SOFT); rect(c, x, y, W, H, down('#c2915c', '#a97c4b'), 4); rect(c, x, y, W, 3, 'rgba(255,255,255,.3)', 2);
+      rect(c, x + 9, y + 9, W - 18, H - 18, CORK); rect(c, x + 9, y + 9, W - 18, 5, 'rgba(60,40,10,.22)'); rect(c, x + 9, y + 9, 5, H - 18, 'rgba(60,40,10,.16)');
+      const a = note(c, x + 22, y + 22, 62, 80, '#fff', -3, '#e8553d'); rect(a, x + 35, y + 36, 36, 36, '#013893', 6); S('text', { x: x + 53, y: y + 64, 'text-anchor': 'middle', 'font-size': 28, fill: '#fff' }, a).textContent = 'P'; lines(a, x + 30, y + 82, 46, 2, 8);
+      const b = note(c, x + 98, y + 20, 70, 92, '#fffdf7', 2, '#4a7fb5'); rect(b, x + 106, y + 34, 40, 5, '#141b2b'); lines(b, x + 106, y + 48, 54, 6, 9);
+      const s1 = note(c, x + 180, y + 26, 40, 40, '#ffe37a', 5, '#3f8f6e'); lines(s1, x + 187, y + 42, 26, 3, 7, 'rgba(80,60,0,.4)');
+      const s2 = note(c, x + 176, y + 84, 42, 42, '#f9b4c0', -6, '#e0a100'); lines(s2, x + 183, y + 100, 28, 3, 7, 'rgba(100,20,40,.35)');
+      for (const n of [a, b, s1, s2]) n.pin(); }
   }
   // the desk runs far past the designed frame, so any window shape shows desk to the sides
   { const d = g();
-    rect(d, -3000, backY, 7600, 900 - backY + 400, '#e2c9a0'); rect(d, -3000, backY, 7600, 10, 'rgba(90, 60, 20, .16)'); }
-  for (let X = -2600; X <= 2600; X += 260) S('path', { d: `M${P(X, 0).join(' ')}L${P(X, BACK).join(' ')}`, stroke: 'rgba(120, 85, 40, .1)', 'stroke-width': 2 }, deco);
+    rect(d, -3000, backY, 7600, 900 - backY + 400, '#e2c9a0');
+    // boards of slightly different tone, each with a few lines of grain running away from the chair
+    for (let X = -2600; X < 2600; X += 260) {
+      quad(d, X, X + 260, -330, BACK, `rgba(120,80,30,${(r() * 0.09).toFixed(3)})`);
+      for (let i = 0; i < 3; i++) { const X0 = X + 20 + r() * 220, f = 170 + r() * 160, ph = r() * 6, amp = 3 + r() * 7; let p = '';
+        for (let Z = -330; Z <= BACK; Z += 110) p += `${Z > -330 ? 'L' : 'M'}${P(X0 + Math.sin(Z / f + ph) * amp, Z).map((n) => n.toFixed(1)).join(' ')}`;
+        S('path', { d: p, fill: 'none', stroke: 'rgba(110,72,28,.13)', 'stroke-width': 1.1 }, d); }
+      if (r() < 0.4) { const k = disc(X + 40 + r() * 180, r() * 1000, 0, 9 + r() * 8); S('ellipse', { cx: k.cx, cy: k.cy, rx: k.rx * 1.6, ry: k.ry, fill: 'none', stroke: 'rgba(110,72,28,.16)', 'stroke-width': 1.1 }, d); S('ellipse', { cx: k.cx, cy: k.cy, rx: k.rx * 0.7, ry: k.ry * 0.45, fill: 'rgba(110,72,28,.14)' }, d); }
+      S('path', { d: `M${P(X, -330).join(' ')}L${P(X, BACK).join(' ')}`, stroke: 'rgba(110,75,35,.16)', 'stroke-width': 2 }, d);
+    }
+    // light: brightest under the ceiling lamp in the middle, falling off to the corners and under the partition
+    S('ellipse', { cx: 800, cy: 690, rx: 780, ry: 300, fill: grad('lamp', [[0, '#fff', 0.26], [1, '#fff', 0]], { r: 0.5 }) }, d);
+    rect(d, -3000, backY, 7600, 900 - backY + 400, grad('vig', [[0, '#5a3c14', 0], [0.45, '#5a3c14', 0], [1, '#5a3c14', 0.36]], { cx: 800, cy: 780, r: 1350, gradientUnits: 'userSpaceOnUse' }));
+    rect(d, -3000, backY, 7600, 34, grad('underpart', [[0, '#3c280a', 0.36], [1, '#3c280a', 0]]));
+    S('ellipse', { cx: 800, cy: 548, rx: 330, ry: 52, fill: grad('glow', [[0, '#dbe7ff', 0.5], [1, '#dbe7ff', 0]], { r: 0.5 }) }, d);      // the monitor's light on the wood
+    // front edge of the desk top (it comes into view on a phone, where the frame sits a little lower)
+    rect(d, -3000, 900, 7600, 5, '#f0dcb8'); rect(d, -3000, 905, 7600, 400, down('#c9ab7b', '#a88a5c')); }
 
   // wall clock, set to the real time
-  { const c = g(); S('circle', { cx: 800, cy: 118, r: 54, fill: '#fff', stroke: '#013893', 'stroke-width': 8 }, c);
+  { const c = g(); S('circle', { cx: 807, cy: 128, r: 60, fill: WALLSH, ...SOFT }, c);
+    S('circle', { cx: 800, cy: 118, r: 54, fill: grad('face', [[0, '#fff'], [0.8, '#fff'], [1, '#e3e7ee']], { r: 0.5 }), stroke: '#013893', 'stroke-width': 8 }, c);
+    S('path', { d: 'M758 89A51 51 0 0 1 829 76', fill: 'none', stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }, c);      // light on the rim
+    S('circle', { cx: 800, cy: 118, r: 49, fill: 'none', stroke: 'rgba(20,27,43,.1)', 'stroke-width': 3 }, c);
     for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; S('path', { d: `M${800 + Math.sin(a) * 40} ${118 - Math.cos(a) * 40}L${800 + Math.sin(a) * 45} ${118 - Math.cos(a) * 45}`, stroke: '#141b2b', 'stroke-width': i % 3 ? 2 : 4, 'stroke-linecap': 'round' }, c); }
+    const hands = S('g', { transform: 'translate(2 3)', stroke: 'rgba(20,27,43,.18)', 'stroke-linecap': 'round' }, c);      // the hands stand off the face
+    dyn.hourS = S('path', { d: 'M800 118V92', 'stroke-width': 5 }, hands); dyn.minS = S('path', { d: 'M800 118V82', 'stroke-width': 3 }, hands);
     dyn.hour = S('path', { d: 'M800 118V92', stroke: '#141b2b', 'stroke-width': 5, 'stroke-linecap': 'round' }, c);
     dyn.min = S('path', { d: 'M800 118V82', stroke: '#141b2b', 'stroke-width': 3, 'stroke-linecap': 'round' }, c);
-    S('circle', { cx: 800, cy: 118, r: 4, fill: '#e8553d' }, c); }
+    S('circle', { cx: 800, cy: 118, r: 4, fill: '#e8553d' }, c);
+    S('path', { d: 'M768 96A40 40 0 0 1 806 78', fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0.5 }, c); }
 
   // OA partition (屏風) boxing the seat in on three sides: head-high blue fabric panels in thick aluminium frames,
   // drawn from photos of the real thing
-  { const c = g(), PX = 1100, PH = 440, AL = '#cfd4d7', ALD = '#9aa3a8', [xl, yb] = P(-PX, BACK), [xr] = P(PX, BACK), [, yt] = P(0, BACK, PH), n = 2, pw = (xr - xl) / n;
-    rect(c, xl, yb, xr - xl, 14, 'rgba(60,40,10,.16)');
+  { const c = g(), PX = 1100, PH = 440, T = 26, AL = '#cfd4d7', ALD = '#9aa3a8', CAP = '#e9ecee', [xl, yb] = P(-PX, BACK), [xr] = P(PX, BACK), [, yt] = P(0, BACK, PH), n = 2, pw = (xr - xl) / n;
+    const FAB = grad('fab', [[0, '#4a86c6'], [0.75, '#3a74b3'], [1, '#2c5e96']]), METAL = grad('metal', [[0, '#eef0f1'], [0.35, AL], [1, '#aab2b7']], ACROSS);
     for (let i = 0; i < n; i++) { const x = xl + i * pw;
-      rect(c, x, yt, pw, yb - yt, AL); rect(c, x + 9, yt + 9, pw - 18, yb - yt - 18, '#3d78b8', 2, { stroke: ALD, 'stroke-width': 1.5 });
-      rect(c, x + 9, yt + 9, pw - 18, 26, 'rgba(255,255,255,.08)'); }
+      rect(c, x, yt, pw, yb - yt, AL); rect(c, x + 9, yt + 9, pw - 18, yb - yt - 18, FAB, 2, { stroke: ALD, 'stroke-width': 1.5 }); rect(c, x + 9, yt + 9, pw - 18, yb - yt - 18, WEAVE, 2);
+      rect(c, x + 9, yt + 9, pw - 18, 7, 'rgba(10,25,50,.2)'); rect(c, x + 9, yt + 9, 6, yb - yt - 18, 'rgba(10,25,50,.12)'); }      // the frame stands proud of the fabric
+    // what the reviewer has pinned up: this month, and two reminders
+    { const now = new Date(), x = 352, y = yt + 22, cal = note(c, x, y, 62, 84, '#fffdf7', -2, '#e8553d');
+      rect(cal, x, y, 62, 20, '#c8402c', 1); S('text', { x: x + 31, y: y + 16, 'text-anchor': 'middle', 'font-size': 11, fill: '#fff' }, cal).textContent = `${now.getMonth() + 1} 月`;
+      const first = new Date(now.getFullYear(), now.getMonth(), 1).getDay(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      for (let dd = 1; dd <= days; dd++) { const k = first + dd - 1, cx = x + 7 + (k % 7) * 8, cy = y + 30 + Math.floor(k / 7) * 9; if (dd === now.getDate()) S('circle', { cx: cx + 2, cy: cy + 2, r: 4.6, fill: 'none', stroke: '#c8402c', 'stroke-width': 1.4 }, cal); rect(cal, cx, cy, 4, 4, k % 7 === 0 || k % 7 === 6 ? '#e3a59b' : '#9aa3b3', 1); }
+      const s1 = note(c, 1178, yt + 50, 40, 40, '#ffe37a', -4, '#e8553d'); lines(s1, 1185, yt + 66, 26, 3, 7, 'rgba(80,60,0,.4)');
+      const s2 = note(c, 1222, yt + 62, 38, 38, '#bfe3c5', 6, '#4a7fb5'); lines(s2, 1228, yt + 78, 25, 3, 7, 'rgba(10,70,40,.35)');
+      for (const n of [cal, s1, s2]) n.pin(); }
+    rect(c, xl, yb - 16, xr - xl, 16, grad('partfoot', [[0, '#141b2b', 0], [1, '#141b2b', 0.22]]));
     for (const sx of [-1, 1]) {
-      const X = sx * PX, edge = (Z0, Z1, h0, h1) => pts([P(X, Z0, h0), P(X, Z0, h1), P(X, Z1, h1), P(X, Z1, h0)]);
-      S('path', { d: `M${P(X, BACK).join(' ')}L${P(X, -420).join(' ')}`, stroke: 'rgba(60,40,10,.22)', 'stroke-width': 10 }, c);
-      S('polygon', { points: edge(BACK, -420, 0, PH), fill: AL }, c);
-      S('polygon', { points: edge(BACK - 24, -420, 18, PH - 18), fill: '#346ba8', stroke: ALD, 'stroke-width': 1.5 }, c);
-      for (const Z of [520, -40]) S('polygon', { points: edge(Z + 14, Z - 14, 0, PH), fill: AL, stroke: ALD, 'stroke-width': 1 }, c);       // joints between panels
-      S('path', { d: `M${P(X, BACK, PH).join(' ')}L${P(X, -420, PH).join(' ')}`, stroke: '#e3e6e8', 'stroke-width': 6 }, c); }
-    for (let i = 0; i <= n; i++) rect(c, xl + i * pw - 8, yt - 5, 16, yb - yt + 9, AL, 2, { stroke: ALD, 'stroke-width': 1.2 });                 // posts
-    rect(c, xl - 8, yt - 6, xr - xl + 16, 7, '#e3e6e8', 2, { stroke: ALD, 'stroke-width': 1 }); }
+      const X = sx * PX, edge = (Z0, Z1, h0, h1) => [P(X, Z0, h0), P(X, Z0, h1), P(X, Z1, h1), P(X, Z1, h0)];
+      for (const [w, a] of [[120, 0.07], [60, 0.09], [22, 0.14]]) quad(c, X, X - sx * w, -420, BACK, `rgba(60,40,10,${a})`);      // its shadow on the desk
+      poly(c, edge(BACK, -420, 0, PH), AL);
+      poly(c, edge(BACK - 24, -420, 18, PH - 18), sx < 0 ? grad('fabL', [[0, '#1f4f86'], [1, '#33699f']], ACROSS) : grad('fabR', [[0, '#4a86c6'], [1, '#3871ad']], ACROSS), { stroke: ALD, 'stroke-width': 1.5 });      // the left one faces away from the window
+      poly(c, edge(BACK - 24, -420, PH - 44, PH - 18), 'rgba(10,25,50,.14)');
+      for (const Z of [520, -40]) { poly(c, edge(Z + 14, Z - 14, 0, PH), AL, { stroke: ALD, 'stroke-width': 1 }); poly(c, edge(Z + 14, Z + 6, 0, PH), 'rgba(255,255,255,.45)'); }       // joints between panels
+      quad(c, sx > 0 ? X : X - T, sx > 0 ? X + T : X, -420, BACK + T, CAP, { stroke: ALD, 'stroke-width': 1 }, PH); }
+    for (let i = 0; i <= n; i++) rect(c, xl + i * pw - 8, yt - 5, 16, yb - yt + 9, METAL, 2, { stroke: ALD, 'stroke-width': 1.2 });                 // posts
+    quad(c, -PX - T, PX + T, BACK, BACK + T, CAP, { stroke: ALD, 'stroke-width': 1 }, PH); rect(c, xl - 8, yt - 1, xr - xl + 16, 4, '#b4bcc1', 2); }
+
+  // lever-arch files standing at the back of the desk (on a phone the mug stands there)
+  if (!narrow) { const c = g(), Z0 = 1010, Z1 = 1150, s = sc(Z0);
+    quad(c, -800, -590, Z0 - 30, Z1, 'rgba(60,40,10,.3)', SOFT);
+    [['#2f5fa5', 226], ['#3f8f6e', 214], ['#5b6472', 226]].forEach(([col, H], i) => { const X0 = -800 + i * 60, X1 = X0 + 58;
+      box(c, X0, X1, Z0, Z1, 0, H, { top: '#f4f1e6', front: grad('file' + i, [[0, shade(col, 1.12)], [1, shade(col, 0.82)]], ACROSS), side: shade(col, 0.62) });
+      quad(c, X0, X0 + 7, Z0, Z1, col, {}, H); quad(c, X1 - 7, X1, Z0, Z1, col, {}, H);
+      const [lx, ly] = P(X0 + 29, Z0, H * 0.84), [hx, hy] = P(X0 + 29, Z0, H * 0.2);
+      rect(c, lx - 18 * s, ly, 36 * s, 86 * s, '#fffdf7', 1.5, { stroke: 'rgba(0,0,0,.15)' }); lines(c, lx - 11 * s, ly + 9, 22 * s, 3, 8);
+      S('circle', { cx: hx, cy: hy, r: 11 * s, fill: shade(col, 0.5) }, c); S('circle', { cx: hx, cy: hy, r: 11 * s, fill: 'none', stroke: '#d9dde0', 'stroke-width': 1.6 }, c); }); }
 
   // pen cup and plant at the back of the desk
-  { const c = g(), [x, y] = P(-950, 1000);
-    for (const [dx, col, h] of [[-9, '#e8553d', 44], [0, '#141b2b', 52], [9, '#4a7fb5', 40]]) rect(c, x + dx - 2.5, y - 44 - h + 20, 5, h, col, 2);
-    S('ellipse', { cx: x, cy: y + 3, rx: 24, ry: 5, fill: 'rgba(60,40,10,.18)' }, c); rect(c, x - 20, y - 44, 40, 46, '#013893', 5); }
-  { const c = g(), [x, y] = P(640, 1000);
-    S('ellipse', { cx: x, cy: y + 4, rx: 40, ry: 7, fill: 'rgba(60,40,10,.18)' }, c);
-    for (const [dx, dy, r, col] of [[-26, -84, 30, '#6fa863'], [24, -92, 32, '#86b377'], [0, -120, 30, '#6fa863'], [-4, -76, 26, '#9cc28a']]) S('circle', { cx: x + dx, cy: y + dy, r, fill: col }, c);
-    S('path', { d: `M${x - 30} ${y - 52}h60l-8 54h-44z`, fill: '#f3f1ea', stroke: 'rgba(0,0,0,.12)' }, c); }
+  { const c = g(), X = -950, Z = 1000;
+    shadow(c, X, Z, 42);
+    const t = cyl(c, X, Z, 40, 0, 96, round('#013893'), '#0a3f9c');
+    S('ellipse', { cx: t.cx, cy: t.cy + 1, rx: t.rx * 0.86, ry: t.ry * 0.82, fill: '#00173f' }, c);
+    for (const [dx, lean, len, col, cap] of [[-10, -9, 50, '#e8553d', '#fff'], [-2, 2, 60, '#141b2b', '#9aa3a8'], [7, 10, 46, '#4a7fb5', '#fff'], [12, 16, 54, '#e9b949', '#f3d9b0']]) {
+      const x0 = t.cx + dx, y0 = t.cy + 2, x1 = x0 + lean, y1 = y0 - len;
+      S('path', { d: `M${x0} ${y0}L${x1} ${y1}`, stroke: col, 'stroke-width': 5, 'stroke-linecap': 'round' }, c);
+      S('path', { d: `M${x0 + lean * 0.8} ${y0 - len * 0.8}L${x1} ${y1}`, stroke: cap, 'stroke-width': 5, 'stroke-linecap': 'round' }, c);
+      S('path', { d: `M${x0 - 1.4} ${y0}L${x1 - 1.4} ${y1}`, stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1.2 }, c); }
+    S('path', { d: `M${t.cx - t.rx} ${t.cy}A${t.rx} ${t.ry} 0 0 0 ${t.cx + t.rx} ${t.cy}`, fill: 'none', stroke: '#3a6bc4', 'stroke-width': 2.2 }, c); }      // near rim, in front of the pens
+  { const c = g(), X = 640, Z = 1000;
+    shadow(c, X, Z, 70);
+    cyl(c, X, Z, 62, 0, 7, '#cfcbbe', '#e6e3d8');
+    cyl(c, X, Z, 42, 7, 104, round('#f3f1ea'), null, 62);
+    const t = cyl(c, X, Z, 66, 98, 114, round('#f6f4ec'), '#fbfaf5');
+    S('ellipse', { cx: t.cx, cy: t.cy + 1, rx: t.rx * 0.86, ry: t.ry * 0.8, fill: '#5a4632' }, c);
+    const leaves = [[-30, -30, 31, '#5d9d63'], [28, -36, 33, '#6fa863'], [-2, -68, 31, '#83bb72'], [-34, -66, 20, '#6fa863'], [30, -78, 19, '#5d9d63'], [-2, -24, 26, '#9cc28a']];
+    for (const [dx, dy] of leaves) S('path', { d: `M${t.cx} ${t.cy}Q${t.cx + dx * 0.2} ${t.cy + dy * 0.7} ${t.cx + dx} ${t.cy + dy}`, fill: 'none', stroke: '#4f7f4a', 'stroke-width': 3, 'stroke-linecap': 'round' }, c);
+    leaves.forEach(([dx, dy, rad, col], i) => blob(c, t.cx + dx, t.cy + dy, rad, col, i)); }
+
+  // desk calendar open at today
+  { const c = g(), X0 = 810, X1 = 990, now = new Date();
+    quad(c, X0 + 10, X1 + 50, 820, 950, 'rgba(60,40,10,.32)', SOFT);
+    poly(c, [P(X0, 850), P(X0, 900, 150), P(X0, 950)], '#9aa3a8');
+    const face = [P(X0, 850), P(X1, 850), P(X1, 900, 150), P(X0, 900, 150)], [x0, y1] = face[3], [x1] = face[2], y0 = face[0][1], mx = (x0 + x1) / 2;
+    poly(c, face, down('#fffdf7', '#efebdf'), { stroke: 'rgba(0,0,0,.15)' });
+    rect(c, x0, y1, x1 - x0, 19, '#c8402c'); S('text', { x: mx, y: y1 + 14.5, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#fff' }, c).textContent = `${now.getFullYear() - 1911} 年 ${now.getMonth() + 1} 月`;
+    S('text', { x: mx, y: y1 + 56, 'text-anchor': 'middle', 'font-size': 36, fill: '#141b2b' }, c).textContent = now.getDate();
+    S('text', { x: mx, y: y0 - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#5a6478' }, c).textContent = '星期' + '日一二三四五六'[now.getDay()];
+    for (let x = x0 + 7; x < x1 - 3; x += 9) S('path', { d: `M${x} ${y1 + 4}v-6`, stroke: '#6b7280', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, c); }
 
   // monitor: the plate-recognition allow-list this reviewer is feeding
   { const m = g();
-    S('ellipse', { cx: 800, cy: 508, rx: 92, ry: 12, fill: 'rgba(60,40,10,.2)' }, m); rect(m, 782, 452, 36, 52, '#aeb5b9'); S('ellipse', { cx: 800, cy: 504, rx: 80, ry: 10, fill: '#c9cdd1' }, m);
-    rect(m, 565, 186, 470, 274, '#2b2f35', 12); rect(m, 577, 198, 446, 246, '#141b2b', 4);
-    dyn.screen = S('g', {}, m); }
+    rect(m, 578, 204, 470, 274, 'rgba(10,20,40,.36)', 12, SOFT);      // its shadow on the partition behind
+    S('ellipse', { cx: 812, cy: 512, rx: 128, ry: 17, fill: SH }, m);
+    rect(m, 782, 440, 36, 64, grad('neck', [[0, '#c6ccd0'], [0.4, '#aeb5b9'], [1, '#858e94']], ACROSS)); rect(m, 782, 460, 36, 10, 'rgba(0,0,0,.18)');
+    S('ellipse', { cx: 800, cy: 508, rx: 80, ry: 10, fill: '#8d969c' }, m); S('ellipse', { cx: 800, cy: 503, rx: 80, ry: 10, fill: grad('foot', [[0, '#dfe3e6'], [1, '#b4bbc0']], ACROSS) }, m);
+    S('ellipse', { cx: 800, cy: 502, rx: 30, ry: 4, fill: 'rgba(0,0,0,.16)' }, m);
+    rect(m, 565, 186, 470, 274, down('#3b4048', '#1f2227'), 12); rect(m, 566.5, 187.5, 467, 271, 'none', 11, { stroke: 'rgba(255,255,255,.16)', 'stroke-width': 1.5 });
+    rect(m, 577, 198, 446, 246, '#141b2b', 4);
+    dyn.screen = S('g', {}, m);
+    poly(m, [[850, 198], [940, 198], [800, 444], [710, 444]], '#fff', { opacity: 0.045 }); poly(m, [[960, 198], [985, 198], [845, 444], [820, 444]], '#fff', { opacity: 0.045 });      // light across the glass
+    rect(m, 577, 198, 446, 246, 'none', 4, { stroke: 'rgba(0,0,0,.35)', 'stroke-width': 1.5 });
+    S('circle', { cx: 800, cy: 192, r: 2.4, fill: '#0c0e12' }, m); S('circle', { cx: 799.3, cy: 191.3, r: 0.8, fill: '#5a6b85' }, m);
+    rect(m, 788, 450, 24, 3.5, 'rgba(255,255,255,.22)', 2); S('circle', { cx: 1016, cy: 452, r: 2.4, fill: '#62e08e' }, m); }
 
-  // name plate for whichever role is seated
-  { const n = g(), [x, y] = P(-330, 820);
-    S('ellipse', { cx: x, cy: y + 2, rx: 96, ry: 6, fill: 'rgba(60,40,10,.18)' }, n); rect(n, x - 88, y - 44, 176, 44, '#012a70', 4); rect(n, x - 88, y - 8, 176, 8, '#082f27', 2);
-    dyn.plate = S('text', { x, y: y - 17, 'text-anchor': 'middle', 'font-size': 20, fill: '#fff' }, n); }
+  // name plate for whichever role is seated: a wedge of blue acrylic with the title on its sloping face
+  { const n = g(), X0 = -485, X1 = -175, face = [P(X0, 800), P(X1, 800), P(X1, 832, 72), P(X0, 832, 72)], inset = [P(X0 + 10, 803, 7), P(X1 - 10, 803, 7), P(X1 - 10, 829, 65), P(X0 + 10, 829, 65)];
+    quad(n, X0 + 16, X1 + 44, 782, 866, 'rgba(60,40,10,.36)', SOFT);
+    poly(n, [P(X1, 800), P(X1, 832, 72), P(X1, 864)], '#001d52');
+    poly(n, face, down('#0a3f9c', '#012a70')); poly(n, inset, 'none', { stroke: '#d9b95a', 'stroke-width': 1.2, opacity: 0.85 });
+    S('path', { d: `M${face[3].join(' ')}L${face[2].join(' ')}`, stroke: 'rgba(255,255,255,.5)', 'stroke-width': 1.5 }, n);
+    dyn.plate = S('text', { x: (face[0][0] + face[1][0]) / 2, y: (face[0][1] + face[3][1]) / 2 + 7, 'text-anchor': 'middle', 'font-size': 20, fill: '#fff' }, n); }
 
-  // a mug of coffee with a little steam, so someone is at work here
-  { const c = g(), [x, y] = P(-640, 700);
-    S('ellipse', { cx: x + 4, cy: y + 3, rx: 34, ry: 7, fill: 'rgba(60,40,10,.18)' }, c);
-    S('path', { d: `M${x + 24} ${y - 44}q24 2 22 20t-24 16`, fill: 'none', stroke: '#f6f4ec', 'stroke-width': 8 }, c);
-    rect(c, x - 27, y - 56, 54, 58, '#f6f4ec', 7); S('ellipse', { cx: x, cy: y - 55, rx: 27, ry: 6, fill: '#6b4a2f' }, c); rect(c, x - 27, y - 30, 54, 9, '#013893');
-    for (const [dx, cls] of [[-8, 'steam'], [9, 'steam b']]) S('path', { class: cls, d: `M${x + dx} ${y - 66}q-7 -10 0 -19t0 -19`, fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, c); }
+  // a mug of coffee on a cork coaster with a little steam, so someone is at work here
+  { const c = g(), X = narrow ? -640 : -700, Z = narrow ? 700 : 520;
+    shadow(c, X, Z, 62);
+    cyl(c, X, Z, 68, 0, 6, '#a47f52', '#c9a06c');
+    const b = disc(X, Z, 6, 46), t = disc(X, Z, 118, 46), band = [disc(X, Z, 44, 46), disc(X, Z, 62, 46)];
+    S('path', { d: `M${t.cx + t.rx - 3} ${t.cy + 14}q27 2 25 23t-27 18`, fill: 'none', stroke: '#d6d2c5', 'stroke-width': 9, 'stroke-linecap': 'round' }, c);
+    S('path', { d: `M${t.cx + t.rx - 3} ${t.cy + 13}q25 2 24 22`, fill: 'none', stroke: '#fbfaf5', 'stroke-width': 3, 'stroke-linecap': 'round' }, c);
+    cyl(c, X, Z, 46, 6, 118, '#f6f4ec', null);
+    S('path', { d: `M${band[0].cx - b.rx} ${band[0].cy}A${b.rx} ${band[0].ry} 0 0 0 ${band[0].cx + b.rx} ${band[0].cy}L${band[1].cx + b.rx} ${band[1].cy}A${b.rx} ${band[1].ry} 0 0 1 ${band[1].cx - b.rx} ${band[1].cy}Z`, fill: '#013893' }, c);
+    cyl(c, X, Z, 46, 6, 118, grad('mugsh', [[0, '#fff', 0.35], [0.3, '#fff', 0], [0.6, '#28323f', 0], [1, '#28323f', 0.3]], ACROSS), null);      // one shading over body and band alike
+    S('ellipse', { cx: t.cx, cy: t.cy, rx: t.rx, ry: t.ry, fill: '#fbfaf5', stroke: '#d6d2c5', 'stroke-width': 1 }, c);
+    S('ellipse', { cx: t.cx, cy: t.cy + 0.5, rx: t.rx * 0.87, ry: t.ry * 0.84, fill: '#d9d4c5' }, c);
+    S('ellipse', { cx: t.cx, cy: t.cy + 2.2, rx: t.rx * 0.8, ry: t.ry * 0.68, fill: grad('coffee', [[0, '#7a5435'], [1, '#553722']], ACROSS) }, c);
+    S('path', { d: `M${t.cx - t.rx * 0.55} ${t.cy + 1}q${t.rx * 0.2} ${-t.ry * 0.5} ${t.rx * 0.55} ${-t.ry * 0.42}`, fill: 'none', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.8, 'stroke-linecap': 'round' }, c);
+    for (const [dx, cls] of [[-8, 'steam'], [9, 'steam b']]) S('path', { class: cls, d: `M${t.cx + dx} ${t.cy - 10}q-7 -10 0 -19t0 -19`, fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, c); }
 
-  // keyboard, ink pad and stamp (desktop layout only: on a phone the two trays take the whole desk)
+  // keyboard, ink pad, stamp and a pad of sticky notes (desktop layout only: on a phone the two trays take the whole desk)
   if (!narrow) {
-    const k = g(); quad(k, -116, 116, 148, 332, '#f3f1ea', { stroke: 'rgba(0,0,0,.2)', 'stroke-width': 1.2 });
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) { if (r === 0 && c > 1 && c < 8) continue; quad(k, -106 + c * 21.6, -106 + c * 21.6 + 17.6, 162 + r * 42, 162 + r * 42 + 32, '#dcd8cc'); }
-    quad(k, -106 + 2 * 21.6, -106 + 7 * 21.6 + 17.6, 162, 194, '#dcd8cc');
-    const s = g(); quad(s, 560, 700, 180, 310, '#3a3f46'); quad(s, 572, 688, 192, 298, '#c8402c');
-    const [x, y] = P(790, 250); S('ellipse', { cx: x + 3, cy: y + 2, rx: 30, ry: 7, fill: 'rgba(60,40,10,.2)' }, s);
-    rect(s, x - 24, y - 22, 48, 22, '#c8402c', 3); rect(s, x - 16, y - 44, 32, 24, '#8a5a34', 3); rect(s, x - 11, y - 92, 22, 52, '#a06a3c', 9); S('circle', { cx: x, cy: y - 94, r: 15, fill: '#a06a3c' }, s);
+    const k = g(), KH = 12, KT = 20, key = (X0, X1, Z0, Z1) => { quad(k, X0 - 1.5, X1 + 1.5, Z0 - 1.5, Z1 + 1.5, '#aaa596', {}, KH); poly(k, [P(X0, Z0, KH), P(X1, Z0, KH), P(X1, Z0, KT), P(X0, Z0, KT)], '#c2bdae'); quad(k, X0, X1, Z0, Z1, '#e9e6db', {}, KT); };
+    quad(k, -108, 132, 128, 330, 'rgba(60,40,10,.4)', SOFT);
+    box(k, -116, 116, 148, 332, 0, KH, { top: '#f3f1ea', front: '#c9c5b8' }).setAttribute('stroke', 'rgba(0,0,0,.14)');
+    for (let row = 3; row >= 0; row--) for (let c = 0; c < 10; c++) { if (row === 0 && c > 1 && c < 8) { if (c === 2) key(-106 + 2 * 21.6, -106 + 7 * 21.6 + 17.6, 162, 194); continue; } key(-106 + c * 21.6, -106 + c * 21.6 + 17.6, 162 + row * 42, 162 + row * 42 + 32); }
+
+    const s = g();
+    quad(s, 566, 722, 160, 306, 'rgba(60,40,10,.4)', SOFT);
+    box(s, 560, 700, 180, 310, 0, 18, { top: '#4a5059', front: '#2b2f35', side: '#22262b' });
+    quad(s, 572, 688, 192, 298, down('#b5371f', '#d24a33'), {}, 18); quad(s, 572, 688, 286, 298, 'rgba(60,0,0,.28)', {}, 18); quad(s, 572, 582, 192, 298, 'rgba(60,0,0,.2)', {}, 18);      // the pad sits a little below the rim
+    const X = 790, Z = 250;
+    shadow(s, X, Z, 50);
+    cyl(s, X, Z, 40, 0, 26, round('#c8402c'), '#d9553f');
+    cyl(s, X, Z, 30, 26, 50, round('#7a4e2c'), '#8a5a34');
+    const t = cyl(s, X, Z, 21, 50, 128, round('#a06a3c'), null, 25), [kx, ky] = P(X, Z, 142);
+    S('circle', { cx: kx, cy: ky, r: 31 * sc(Z), fill: grad('knob', [[0, '#c98f5b'], [0.5, '#a06a3c'], [1, '#6f4524']], { cx: 0.35, cy: 0.3, r: 0.75 }) }, s);
+    S('ellipse', { cx: t.cx - t.rx * 0.45, cy: (t.cy + P(X, Z, 60)[1]) / 2, rx: 2, ry: 22, fill: 'rgba(255,255,255,.2)' }, s);
+
+    const p = g();
+    quad(p, -696, -590, 218, 322, 'rgba(60,40,10,.36)', SOFT);
+    box(p, -705, -615, 235, 325, 0, 16, { top: '#ffe37a', front: '#e2c550', side: '#cfb13f' });
+    for (let i = 1; i < 4; i++) S('path', { d: `M${P(-705, 235, i * 4).join(' ')}L${P(-615, 235, i * 4).join(' ')}L${P(-615, 325, i * 4).join(' ')}`, fill: 'none', stroke: 'rgba(120,90,0,.2)', 'stroke-width': 0.8 }, p);
+    for (const Z of [295, 275]) S('path', { d: `M${P(-692, Z, 16).join(' ')}L${P(Z === 275 ? -655 : -630, Z, 16).join(' ')}`, stroke: 'rgba(80,60,0,.4)', 'stroke-width': 2, 'stroke-linecap': 'round' }, p);
+    // a ball pen left beside it
+    const [ax, ay] = P(-730, 178, 5), [bx, by] = P(-592, 138, 5), at = (f) => `${ax + (bx - ax) * f} ${ay + (by - ay) * f}`, pen = (f0, f1, col, w, extra = {}) => S('path', { d: `M${at(f0)}L${at(f1)}`, stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', ...extra }, p);
+    pen(0, 1, 'rgba(60,40,10,.3)', 8, { transform: 'translate(4 5)' }); pen(0, 0.9, '#013893', 8); pen(0.9, 1, '#c9cdd1', 6); pen(0.99, 1.03, '#141b2b', 2.5); pen(0, 0.2, '#012a70', 8.6); pen(0.02, 0.88, 'rgba(255,255,255,.35)', 1.6, { transform: 'translate(0 -2)' });
   }
 
   // the two trays. Each is one focusable control; its paper is redrawn whenever the counts change.
   const tray = (id, cx) => {
-    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world);
-    quad(t, cx - 205, cx + 205, 108, 655, 'rgba(60,40,10,.2)', { transform: 'translate(5 6)' });
-    quad(t, cx - 198, cx + 198, 112, 648, '#a51d1d'); quad(t, cx - 182, cx + 182, 130, 632, '#d62828');      // plain red trays
+    const t = S('g', { id, class: 'hot', role: 'button', tabindex: 0 }, world), O = 198, I = 182, Z0 = 112, Z1 = 648, HT = 40, HF = 20, TOP = '#e85555';
+    quad(t, cx - 190, cx + 220, 92, 646, 'rgba(60,40,10,.42)', SOFT);
+    quad(t, cx - O, cx + O, Z0, Z1, '#8f1717');                                                             // footprint
+    quad(t, cx - I, cx + I, 130, 632, grad(id + 'floor', [[0, '#bb2222'], [1, '#d62828']]));               // plain red trays
+    quad(t, cx - I, cx - I + 30, 130, 632, 'rgba(60,0,0,.2)'); quad(t, cx - I, cx + I, 600, 632, 'rgba(60,0,0,.16)');      // shade inside the walls nearer the window
+    poly(t, [P(cx - I, 632), P(cx + I, 632), P(cx + I, 632, HT), P(cx - I, 632, HT)], '#c22525'); quad(t, cx - O, cx + O, 632, Z1, TOP, {}, HT);
+    // a side wall: whichever long face can be seen from the chair, its near end, its top
+    const wall = (a, b) => {
+      if (a > 0) poly(t, [P(a, Z0), P(a, Z1), P(a, Z1, HT), P(a, Z0, HT)], '#c42a2a');
+      if (b < 0) poly(t, [P(b, Z0), P(b, Z1), P(b, Z1, HT), P(b, Z0, HT)], '#9c1c1c');
+      poly(t, [P(a, Z0), P(b, Z0), P(b, Z0, HT), P(a, Z0, HT)], '#b02020'); quad(t, a, b, Z0, Z1, TOP, {}, HT);
+      S('path', { d: `M${P(a, Z0, HT).join(' ')}L${P(a, Z1, HT).join(' ')}`, stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.2 }, t);
+    };
+    const left = [cx - O, cx - I], right = [cx + I, cx + O];
+    wall(...(cx < 0 ? left : right));                                                                       // the wall behind the paper
     const paper = S('g', { class: 'sheets' }, t);
-    const [lx, ly] = P(cx, 82);
-    quad(t, cx - (narrow ? 170 : 120), cx + (narrow ? 170 : 120), narrow ? 44 : 58, 104, '#fff', { stroke: 'rgba(0,0,0,.18)', 'stroke-width': 1 });
+    wall(...(cx < 0 ? right : left));                                                                       // and the walls in front of it
+    poly(t, [P(cx - I, Z0), P(cx + I, Z0), P(cx + I, Z0, HF), P(cx - I, Z0, HF)], grad(id + 'lip', [[0, '#c42a2a'], [1, '#9c1c1c']])); quad(t, cx - I, cx + I, Z0, 130, TOP, {}, HF);
+    const [lx, ly] = P(cx, 82), LX = narrow ? 170 : 120, LZ = narrow ? 44 : 58;
+    quad(t, cx - LX + 6, cx + LX + 10, LZ - 8, 100, 'rgba(60,40,10,.3)', SOFT);
+    quad(t, cx - LX, cx + LX, LZ, 104, '#fff', { stroke: 'rgba(0,0,0,.18)', 'stroke-width': 1 }); poly(t, [P(cx - LX, LZ), P(cx + LX, LZ), P(cx + LX, LZ - 5), P(cx - LX, LZ - 5)], '#d5d8dd');
     const label = S('text', { x: lx, y: ly + (narrow ? 14 : 7), 'text-anchor': 'middle', 'font-size': narrow ? 30 : 20, fill: '#141b2b' }, t);   // phone: the scene is drawn at under half size, so the label is larger
     const a = P(cx - 215, 40), b = P(cx + 215, 40), c = P(cx, 660, 90);
     rect(t, a[0], c[1], b[0] - a[0], a[1] - c[1], 'none', 16, { class: 'ring', stroke: '#013893', 'stroke-width': 4, 'stroke-dasharray': '2 10', 'stroke-linecap': 'round' });
@@ -160,23 +363,32 @@ function buildScene() {
   fit(); refresh();
 }
 
-// a sheet of paper lying in a tray: slightly askew, k sheets up the stack; `part` is a region of the sheet in -0.5…0.5
-function sheetPoly(parent, cx, k, fill, extra = {}, part = [-0.5, 0.5, -0.5, 0.5]) {
+// A sheet of paper lying in a tray: slightly askew, k sheets up the stack. corner(u, v, drop) is a point of it, with
+// u and v running -0.5…0.5 across and along the sheet and `drop` the distance below it.
+const sheetAt = (cx, k) => {
   const a = ((k * 37) % 7 - 3) * 0.013, ox = ((k * 53) % 9 - 4) * 2.2, ca = Math.cos(a), sa = Math.sin(a);
-  const [u0, u1, v0, v1] = part;
-  const corner = (u, v) => { const x = u * SHEET_W, z = v * SHEET_D; return P(cx + ox + x * ca - z * sa, SHEET_Z + x * sa + z * ca, k * GAP); };
-  return S('polygon', { points: pts([corner(u0, v0), corner(u1, v0), corner(u1, v1), corner(u0, v1)]), fill, ...extra }, parent);
+  return (u, v, drop = 0) => { const x = u * SHEET_W, z = v * SHEET_D; return P(cx + ox + x * ca - z * sa, SHEET_Z + x * sa + z * ca, 2 + k * GAP - drop); };
+};
+function sheetPoly(parent, cx, k, fill, extra = {}, [u0, u1, v0, v1] = [-0.5, 0.5, -0.5, 0.5]) {
+  const c = sheetAt(cx, k);
+  return poly(parent, [c(u0, v0), c(u1, v0), c(u1, v1), c(u0, v1)], fill, extra);
 }
 function drawStack(t, n, stamped) {
   t.paper.textContent = '';
-  const shown = Math.min(n, 14);
+  const shown = Math.min(n, 14), side = t.cx < 0 ? 0.5 : -0.5, EDGE = { stroke: 'rgba(40,30,10,.22)', 'stroke-width': 0.6 };
   for (let k = 0; k < shown; k++) {
+    const c = sheetAt(t.cx, k), drop = k ? GAP : 2;
+    if (!k) poly(t.paper, [c(-0.5, -0.5, 2), c(0.5, -0.5, 2), c(0.5, 0.5, 2), c(-0.5, 0.5, 2)], 'rgba(50,0,0,.3)', { transform: `translate(${7 + shown} ${4 + shown * 0.6})` });      // shadow on the tray floor, longer under a taller stack
+    // the thickness under this sheet, on the two sides that face the chair
+    poly(t.paper, [c(side, -0.5), c(side, 0.5), c(side, 0.5, drop), c(side, -0.5, drop)], '#d2cbb8', EDGE);
+    poly(t.paper, [c(-0.5, -0.5), c(0.5, -0.5), c(0.5, -0.5, drop), c(-0.5, -0.5, drop)], '#e4decd', EDGE);
     sheetPoly(t.paper, t.cx, k, '#fffdf7', { stroke: 'rgba(40,30,10,.28)', 'stroke-width': 1 });
     if (k < shown - 1) continue;
     sheetPoly(t.paper, t.cx, k, '#141b2b', {}, [-0.26, 0.26, 0.37, 0.41]);
     for (const [v, u1] of [[0.27, 0.36], [0.2, 0.36], [0.13, 0.36], [0.02, 0.36], [-0.05, 0.36], [-0.12, 0.2]]) sheetPoly(t.paper, t.cx, k, 'rgba(23,35,31,.2)', {}, [-0.38, u1, v, v + 0.025]);
-    for (let i = 0; i < 3; i++) sheetPoly(t.paper, t.cx, k, 'none', { stroke: 'rgba(23,35,31,.4)', 'stroke-width': 1 }, [-0.38 + i * 0.255, -0.38 + (i + 1) * 0.255, -0.4, -0.22]);
-    if (stamped) { const [x, y] = P(t.cx, SHEET_Z - 140, k * GAP); S('ellipse', { cx: x, cy: y, rx: 15, ry: 9, fill: 'none', stroke: '#e8553d', 'stroke-width': 3 }, t.paper); }
+    for (let i = 0; i < 3; i++) sheetPoly(t.paper, t.cx, k, 'none', { stroke: 'rgba(23,35,31,.4)', 'stroke-width': 1.1 }, [-0.38 + i * 0.255, -0.38 + (i + 1) * 0.255, -0.4, -0.22]);
+    sheetPoly(t.paper, t.cx, k, '#7b8494', {}, [-0.45, -0.39, 0.43, 0.442]);                                // staple
+    if (stamped) { const d = disc(t.cx, SHEET_Z - 140, 2 + k * GAP, 30), [x, y] = c(0, -0.305); S('ellipse', { cx: x, cy: y, rx: d.rx, ry: d.ry, fill: 'rgba(232,85,61,.1)', stroke: '#e8553d', 'stroke-width': 3 }, t.paper); }
   }
 }
 // The monitor shows the plate-recognition system this desk feeds: a small app window with the allow-list, drawn from
@@ -206,7 +418,7 @@ function drawScreen() {
     chip(MR, y, ok ? '已放行' : '待建檔', ok ? '#e1f2e8' : '#fff1d6', ok ? '#14603a' : '#7a4b00', grp); });
   if (rows.length > shown) T(MX, Y + 120 + shown * 32, `還有 ${rows.length - shown} 筆`, 14, MUTED);
 }
-function drawClock() { const d = new Date(), m = d.getMinutes() * 6, h = (d.getHours() % 12) * 30 + d.getMinutes() / 2; dyn.min.setAttribute('transform', `rotate(${m} 800 118)`); dyn.hour.setAttribute('transform', `rotate(${h} 800 118)`); }
+function drawClock() { const d = new Date(), m = d.getMinutes() * 6, h = (d.getHours() % 12) * 30 + d.getMinutes() / 2; for (const [el, a] of [[dyn.min, m], [dyn.minS, m], [dyn.hour, h], [dyn.hourS, h]]) el.setAttribute('transform', `rotate(${a} 800 118)`); }
 
 // Frame the desk: fill the height, crop or extend the sides; when the window is too narrow for both trays, zoom
 // out to fit them and let the wall take the extra height.
