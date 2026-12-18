@@ -309,8 +309,8 @@ function buildScene() {
       slab(X0 + 1.6, X1 - 1.6, Z0 + 2, Z1 - 2.5, CAP, col, { stroke: shade(col, 0.9), 'stroke-width': 0.6 });
       slab(X0 + 4, Math.min(X0 + 9, X1 - 4), Z1 - 9, Z1 - 6, CAP, 'rgba(20,27,43,.32)');                                                          // legend
     };
-    S('path', { d: `M${P(10, KZ1).join(' ')}Q${P(70, 520).join(' ')} ${P(30, 760).join(' ')}T${P(36, 915).join(' ')}`, fill: 'none', stroke: 'rgba(60,40,10,.25)', 'stroke-width': 4, 'stroke-linecap': 'round', transform: 'translate(3 3)' }, k);
-    S('path', { d: `M${P(10, KZ1).join(' ')}Q${P(70, 520).join(' ')} ${P(30, 760).join(' ')}T${P(36, 915).join(' ')}`, fill: 'none', stroke: '#b9b5a8', 'stroke-width': 3, 'stroke-linecap': 'round' }, k);
+    S('path', { d: `M${P(10, KZ1).join(' ')}C${P(90, 520).join(' ')} ${P(-30, 760).join(' ')} ${P(24, 930).join(' ')}`, fill: 'none', stroke: 'rgba(60,40,10,.25)', 'stroke-width': 4, 'stroke-linecap': 'round', transform: 'translate(3 3)' }, k);
+    S('path', { d: `M${P(10, KZ1).join(' ')}C${P(90, 520).join(' ')} ${P(-30, 760).join(' ')} ${P(24, 930).join(' ')}`, fill: 'none', stroke: '#b9b5a8', 'stroke-width': 3, 'stroke-linecap': 'round' }, k);
     quad(k, KX + 10, KX + KW + 22, KZ0 - 22, KZ1, 'rgba(60,40,10,.42)', SOFT);
     poly(k, [P(KX, KZ0), P(KX + KW, KZ0), P(KX + KW, KZ0, top(KZ0)), P(KX, KZ0, top(KZ0))], down('#cfcbbe', '#b3ae9f'));
     slab(KX, KX + KW, KZ0, KZ1, 0, grad('kbcase', [[0, '#dedacd'], [1, '#eeebe2']]), { stroke: 'rgba(0,0,0,.16)', 'stroke-width': 1 });
