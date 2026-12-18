@@ -300,10 +300,31 @@ function buildScene() {
 
   // keyboard, ink pad, stamp and a pad of sticky notes (desktop layout only: on a phone the two trays take the whole desk)
   if (!narrow) {
-    const k = g(), KH = 12, KT = 20, key = (X0, X1, Z0, Z1) => { quad(k, X0 - 1.5, X1 + 1.5, Z0 - 1.5, Z1 + 1.5, '#aaa596', {}, KH); poly(k, [P(X0, Z0, KH), P(X1, Z0, KH), P(X1, Z0, KT), P(X0, Z0, KT)], '#c2bdae'); quad(k, X0, X1, Z0, Z1, '#e9e6db', {}, KT); };
-    quad(k, -108, 132, 128, 330, 'rgba(60,40,10,.4)', SOFT);
-    box(k, -116, 116, 148, 332, 0, KH, { top: '#f3f1ea', front: '#c9c5b8' }).setAttribute('stroke', 'rgba(0,0,0,.14)');
-    for (let row = 3; row >= 0; row--) for (let c = 0; c < 10; c++) { if (row === 0 && c > 1 && c < 8) { if (c === 2) key(-106 + 2 * 21.6, -106 + 7 * 21.6 + 17.6, 162, 194); continue; } key(-106 + c * 21.6, -106 + c * 21.6 + 17.6, 162 + row * 42, 162 + row * 42 + 32); }
+    // keyboard: a tilted case, six staggered rows of sculpted caps, two tones, a cable running off behind the monitor
+    const k = g(), KX = -134, KW = 268, KZ0 = 148, KZ1 = 340, U = 17, CAP = 7, top = (Z) => 9 + (Z - KZ0) / (KZ1 - KZ0) * 15;      // the case is higher at the back
+    const slab = (X0, X1, Z0, Z1, lift, fill, extra = {}) => poly(k, [P(X0, Z0, top(Z0) + lift), P(X1, Z0, top(Z0) + lift), P(X1, Z1, top(Z1) + lift), P(X0, Z1, top(Z1) + lift)], fill, extra);
+    const key = (X0, X1, Z0, Z1, col) => {
+      slab(X0 - 1, X1 + 1, Z0 - 1, Z1 + 1, 0, 'rgba(40,36,24,.3)');                                                                              // the gap round the cap
+      poly(k, [P(X0, Z0, top(Z0)), P(X1, Z0, top(Z0)), P(X1 - 1.6, Z0 + 2, top(Z0) + CAP), P(X0 + 1.6, Z0 + 2, top(Z0) + CAP)], shade(col, 0.82));   // its front slope
+      slab(X0 + 1.6, X1 - 1.6, Z0 + 2, Z1 - 2.5, CAP, col, { stroke: shade(col, 0.9), 'stroke-width': 0.6 });
+      slab(X0 + 4, Math.min(X0 + 9, X1 - 4), Z1 - 9, Z1 - 6, CAP, 'rgba(20,27,43,.32)');                                                          // legend
+    };
+    S('path', { d: `M${P(10, KZ1).join(' ')}Q${P(70, 520).join(' ')} ${P(30, 760).join(' ')}T${P(36, 915).join(' ')}`, fill: 'none', stroke: 'rgba(60,40,10,.25)', 'stroke-width': 4, 'stroke-linecap': 'round', transform: 'translate(3 3)' }, k);
+    S('path', { d: `M${P(10, KZ1).join(' ')}Q${P(70, 520).join(' ')} ${P(30, 760).join(' ')}T${P(36, 915).join(' ')}`, fill: 'none', stroke: '#b9b5a8', 'stroke-width': 3, 'stroke-linecap': 'round' }, k);
+    quad(k, KX + 10, KX + KW + 22, KZ0 - 22, KZ1, 'rgba(60,40,10,.42)', SOFT);
+    poly(k, [P(KX, KZ0), P(KX + KW, KZ0), P(KX + KW, KZ0, top(KZ0)), P(KX, KZ0, top(KZ0))], down('#cfcbbe', '#b3ae9f'));
+    slab(KX, KX + KW, KZ0, KZ1, 0, grad('kbcase', [[0, '#dedacd'], [1, '#eeebe2']]), { stroke: 'rgba(0,0,0,.16)', 'stroke-width': 1 });
+    S('path', { d: `M${P(KX, KZ0, top(KZ0)).join(' ')}L${P(KX + KW, KZ0, top(KZ0)).join(' ')}`, stroke: 'rgba(255,255,255,.7)', 'stroke-width': 1.2 }, k);
+    // rows from the back: key widths in units, a negative number is a gap; letters are light, the keys round them grey
+    const A = '#f8f6ef', M = '#cdc9bc', ROWS = [
+      [306, 326, [1, -0.67, 1, 1, 1, 1, -0.67, 1, 1, 1, 1, -0.66, 1, 1, 1, 1], () => M],
+      [274, 302, [...Array(13).fill(1), 2], (i) => i === 13 ? M : A],
+      [245, 273, [1.5, ...Array(12).fill(1), 1.5], (i) => i === 0 || i === 13 ? M : A],
+      [216, 244, [1.75, ...Array(11).fill(1), 2.25], (i) => i === 0 || i === 12 ? M : A],
+      [187, 215, [2.25, ...Array(10).fill(1), 2.75], (i) => i === 0 || i === 11 ? M : A],
+      [158, 186, [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25], (i) => i === 3 ? A : M]];
+    for (const [Z0, Z1, widths, tone] of ROWS) { let x = KX + 6.5, i = 0; for (const w of widths) { if (w > 0) key(x + 1.2, x + w * U - 1.2, Z0, Z1, tone(i++)); x += Math.abs(w) * U; } }
+    for (const dx of [0, 9, 18]) { const d = disc(KX + KW - 34 + dx, 333, top(333), 2.4); S('ellipse', { cx: d.cx, cy: d.cy, rx: d.rx, ry: d.ry, fill: dx ? '#a9a596' : '#62e08e' }, k); }      // lock lights
 
     const s = g();
     quad(s, 566, 722, 160, 306, 'rgba(60,40,10,.4)', SOFT);
