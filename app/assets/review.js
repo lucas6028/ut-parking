@@ -298,33 +298,8 @@ function buildScene() {
     S('path', { d: `M${t.cx - t.rx * 0.55} ${t.cy + 1}q${t.rx * 0.2} ${-t.ry * 0.5} ${t.rx * 0.55} ${-t.ry * 0.42}`, fill: 'none', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.8, 'stroke-linecap': 'round' }, c);
     for (const [dx, cls] of [[-8, 'steam'], [9, 'steam b']]) S('path', { class: cls, d: `M${t.cx + dx} ${t.cy - 10}q-7 -10 0 -19t0 -19`, fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, c); }
 
-  // keyboard, ink pad, stamp and a pad of sticky notes (desktop layout only: on a phone the two trays take the whole desk)
+  // ink pad, stamp and a pad of sticky notes (desktop layout only: on a phone the two piles take the whole desk)
   if (!narrow) {
-    // keyboard: a slim wireless one, as on most desks now. A thin graphite slab, barely tilted, with flat low keys
-    const k = g(), KX = -134, KW = 268, KZ0 = 152, KZ1 = 336, U = 17, CAP = 2.6, top = (Z) => 5 + (Z - KZ0) / (KZ1 - KZ0) * 6;
-    const ROUND = (col, w) => ({ stroke: col, 'stroke-width': w, 'stroke-linejoin': 'round' });      // a stroke of the fill's own colour rounds the corners
-    const slab = (X0, X1, Z0, Z1, lift, fill, extra = {}) => poly(k, [P(X0, Z0, top(Z0) + lift), P(X1, Z0, top(Z0) + lift), P(X1, Z1, top(Z1) + lift), P(X0, Z1, top(Z1) + lift)], fill, extra);
-    const key = (X0, X1, Z0, Z1) => {
-      slab(X0, X1, Z0 - 1.2, Z1, 0, '#14171b', ROUND('#14171b', 1.6));                       // its side, seen from the chair
-      slab(X0, X1, Z0, Z1, CAP, '#30353c', ROUND('#30353c', 1.6));
-      slab(X0, X1, Z1 - 1.2, Z1, CAP, 'rgba(255,255,255,.1)');                              // light catching the far edge
-      if (Z1 - Z0 > 14) slab(X0 + 2.5, Math.min(X0 + 6.5, X1 - 2.5), Z1 - 8.5, Z1 - 5.5, CAP, 'rgba(255,255,255,.5)');      // legend
-    };
-    quad(k, KX + 8, KX + KW + 16, KZ0 - 14, KZ1, 'rgba(60,40,10,.42)', SOFT);
-    poly(k, [P(KX, KZ0), P(KX + KW, KZ0), P(KX + KW, KZ0, top(KZ0)), P(KX, KZ0, top(KZ0))], '#2b2f35', ROUND('#2b2f35', 5));
-    slab(KX, KX + KW, KZ0, KZ1, 0, grad('kbcase', [[0, '#6a7079'], [1, '#555a63']]), ROUND('#60666f', 5));
-    S('path', { d: `M${P(KX, KZ0, top(KZ0)).join(' ')}L${P(KX + KW, KZ0, top(KZ0)).join(' ')}`, stroke: 'rgba(255,255,255,.28)', 'stroke-width': 1.2, 'stroke-linecap': 'round' }, k);
-    // rows from the back: key widths in units. The top row is the half-height function keys.
-    const ROWS = [
-      [312, 326, Array(15).fill(1)],
-      [280, 306, [...Array(13).fill(1), 2]],
-      [251, 277, [1.5, ...Array(12).fill(1), 1.5]],
-      [222, 248, [1.75, ...Array(11).fill(1), 2.25]],
-      [193, 219, [2.25, ...Array(10).fill(1), 2.75]],
-      [164, 190, [1.25, 1.25, 1.25, 6.25, 1.25, 1.25, 1.25, 1.25]]];
-    for (const [Z0, Z1, widths] of ROWS) { let x = KX + 6.5; for (const w of widths) { key(x + 2.8, x + w * U - 2.8, Z0 + 1, Z1 - 1); x += w * U; } }
-    { const d = disc(KX + KW - 12, 331.5, top(331.5), 1.8); S('ellipse', { cx: d.cx, cy: d.cy, rx: d.rx, ry: d.ry, fill: '#62e08e' }, k); }      // power light
-
     const s = g();
     quad(s, 566, 722, 160, 306, 'rgba(60,40,10,.4)', SOFT);
     box(s, 560, 700, 180, 310, 0, 18, { top: '#4a5059', front: '#2b2f35', side: '#22262b' });
