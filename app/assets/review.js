@@ -298,7 +298,7 @@ function buildScene() {
     S('path', { d: `M${t.cx - t.rx * 0.55} ${t.cy + 1}q${t.rx * 0.2} ${-t.ry * 0.5} ${t.rx * 0.55} ${-t.ry * 0.42}`, fill: 'none', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.8, 'stroke-linecap': 'round' }, c);
     for (const [dx, cls] of [[-8, 'steam'], [9, 'steam b']]) S('path', { class: cls, d: `M${t.cx + dx} ${t.cy - 10}q-7 -10 0 -19t0 -19`, fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, c); }
 
-  // ink pad, stamp and a pad of sticky notes (desktop layout only: on a phone the two piles take the whole desk)
+  // ink pad and stamp (desktop layout only: on a phone the two piles take the whole desk)
   if (!narrow) {
     const s = g();
     quad(s, 566, 722, 160, 306, 'rgba(60,40,10,.4)', SOFT);
@@ -312,14 +312,6 @@ function buildScene() {
     S('circle', { cx: kx, cy: ky, r: 31 * sc(Z), fill: grad('knob', [[0, '#c98f5b'], [0.5, '#a06a3c'], [1, '#6f4524']], { cx: 0.35, cy: 0.3, r: 0.75 }) }, s);
     S('ellipse', { cx: t.cx - t.rx * 0.45, cy: (t.cy + P(X, Z, 60)[1]) / 2, rx: 2, ry: 22, fill: 'rgba(255,255,255,.2)' }, s);
 
-    const p = g();
-    quad(p, -696, -590, 218, 322, 'rgba(60,40,10,.36)', SOFT);
-    box(p, -705, -615, 235, 325, 0, 16, { top: '#ffe37a', front: '#e2c550', side: '#cfb13f' });
-    for (let i = 1; i < 4; i++) S('path', { d: `M${P(-705, 235, i * 4).join(' ')}L${P(-615, 235, i * 4).join(' ')}L${P(-615, 325, i * 4).join(' ')}`, fill: 'none', stroke: 'rgba(120,90,0,.2)', 'stroke-width': 0.8 }, p);
-    for (const Z of [295, 275]) S('path', { d: `M${P(-692, Z, 16).join(' ')}L${P(Z === 275 ? -655 : -630, Z, 16).join(' ')}`, stroke: 'rgba(80,60,0,.4)', 'stroke-width': 2, 'stroke-linecap': 'round' }, p);
-    // a ball pen left beside it
-    const [ax, ay] = P(-730, 178, 5), [bx, by] = P(-592, 138, 5), at = (f) => `${ax + (bx - ax) * f} ${ay + (by - ay) * f}`, pen = (f0, f1, col, w, extra = {}) => S('path', { d: `M${at(f0)}L${at(f1)}`, stroke: col, 'stroke-width': w, 'stroke-linecap': 'round', ...extra }, p);
-    pen(0, 1, 'rgba(60,40,10,.3)', 8, { transform: 'translate(4 5)' }); pen(0, 0.9, '#013893', 8); pen(0.9, 1, '#c9cdd1', 6); pen(0.99, 1.03, '#141b2b', 2.5); pen(0, 0.2, '#012a70', 8.6); pen(0.02, 0.88, 'rgba(255,255,255,.35)', 1.6, { transform: 'translate(0 -2)' });
   }
 
   // the two piles of paper, each on a clipboard. Each is one focusable control; its paper and the clip holding it are
