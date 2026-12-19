@@ -27,6 +27,7 @@ npx serve .        # 或 python -m http.server
 - 日期欄位：`core.js` 會把頁面上每個 `<input type="date">` 換成自己的月曆（不能選的日子變灰、國定假日有標記、多日活動顯示成一段）。欄位的 `id`、`yyyy-mm-dd` 的值和 `input` 事件都不變；結束日期用 `data-from="<開始欄位 id>"` 指向開始日期。
 - `assets/site.css`：共用樣式。各頁自己的樣式與程式在 `assets/<頁名>.css|js`。
 - `data/boai-data.js`：博愛校區地圖資料，由 `tools/extract_boai.py` 從 `../campus3d` 產生。
+- 開車申請的終點是公誠樓東南角的停車場入口。地圖資料在那裡只有一個入口點（OpenStreetMap 的 `parking_entrance`，指地下或立體停車場的出入口），沒有停車場的範圍；入口的坡道、擋土牆、雨遮和柵欄都是示意，位置寫在 `assets/apply.js` 的 `GARAGE`。坡道上和車道旁的樹會讓開。
 - 夜間與音效按鈕的圖示取自 Tabler Icons（MIT 授權），直接寫在 `assets/apply.js`。
 - `assets/fonts/noto-serif-tc-700.woff2`：標題用的思源宋體（Noto Serif TC，SIL OFL 授權），只含本站文字用到的字。標題加了新字之後要用 `tools/make_font.py` 重新產生，否則新字會退回系統字體。
 - `assets/img/utaipei-emblem.png`：臺北市立大學校徽，取自學校網站，版權屬學校所有；這裡只作為課程作品使用。

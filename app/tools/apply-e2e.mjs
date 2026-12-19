@@ -141,7 +141,14 @@ try {
   check('submit: record stored in the shared store under the signed-in account', await js(`(() => { const r = UTP.store.all()[0]; return r.guests.length === 2 && r.user === 'sport-office' && r.stage === 1 && r.log[0].action === 'submit'; })()`));
   check('submit: form is locked afterwards', await js(`document.getElementById('f-unit').disabled && document.getElementById('g-0-plate').disabled`));
   const xy = await carXY();
-  check('submit: car is at the mapped parking entrance (stops at 108 m E, 60.5 m S of origin, 4.5 m short of it)', near(await js(`__poc.cur`), P.total.apply) && near(xy[0], 108 * 12, 3) && near(xy[1], 60.5 * 12, 3), xy.join(','));
+  check('submit: car is at the mapped parking entrance (stops at 108.3 m E, 60.5 m S of origin, 4 m short of it)', near(await js(`__poc.cur`), P.total.apply) && near(xy[0], 108.3 * 12, 3) && near(xy[1], 60.5 * 12, 3), xy.join(','));
+  check('car park entrance: the route ends in front of a ramp that drops under a canopy (ramp ahead of the car and in line with it, canopy over its far end, the P on the canopy)', await js(`(() => { const box = (id) => document.getElementById(id)?.getBoundingClientRect(), car = document.querySelector('#hero-car .paint').getBoundingClientRect(), ramp = box('garage-ramp'), roof = box('garage-canopy'), p = box('garage-p'); if (!ramp || !roof || !p) return false;
+    const cx = (car.left + car.right) / 2, px = (p.left + p.right) / 2, py = (p.top + p.bottom) / 2;
+    return ramp.left < car.left && ramp.right > car.right && ramp.bottom <= car.top && ramp.height > car.height * 2 && roof.top < ramp.bottom - car.height && roof.bottom < car.top && roof.left <= ramp.left && roof.right >= ramp.right
+      && px > roof.left && px < roof.right && py > roof.top && py < roof.bottom && Math.abs(px - cx) < 6; })()`));
+  check('car park entrance: at least half a metre of paving between the east wall of 公誠樓 and the ramp, its walls and its canopy', await js(`(() => { const G = __poc.GARAGE, o = BOAI.buildings.find((b) => b.n === '公誠樓').o, se = o.reduce((a, b) => (b[0] - b[1] > a[0] - a[1] ? b : a)), ne = o.reduce((a, b) => (b[0] + b[1] > a[0] + a[1] ? b : a));
+    const wallX = (y) => se[0] + (ne[0] - se[0]) * (y - se[1]) / (ne[1] - se[1]);      // the wall runs 7° east of north, so the far end of the canopy is the tight spot
+    return [G.top - 5.3, G.top, G.mouth, G.end + 0.2 * G.h].every((y) => G.x0 - 0.35 - wallX(y) >= 0.5); })()`), await js(`(() => { const G = __poc.GARAGE, o = BOAI.buildings.find((b) => b.n === '公誠樓').o; return 'gap at the canopy end: ' + (G.x0 - 0.35 - (o[1][0] + (o[2][0] - o[1][0]) * (G.end + 0.2 * G.h - o[1][1]) / (o[2][1] - o[1][1]))).toFixed(2) + ' m'; })()`));
   await sleep(600);
   await shot('08-parked.jpg');
 
