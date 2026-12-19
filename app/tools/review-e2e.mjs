@@ -1,9 +1,11 @@
 // End-to-end check of the reviewer's desk in headless Edge.
 // usage: node tools/review-e2e.mjs [outDir]      → prints PASS/FAIL per check, writes screenshots to outDir
+import fs from 'node:fs';
+import path from 'node:path';
 import { open, pageUrl, sleep } from './cdp.mjs';
 
 const BASE = pageUrl('review.html');
-const { results, check, send, js, until, shot, viewport, setVal, click, finish } = await open({ port: 9346, tag: 'review' });
+const { OUT, results, check, send, js, until, shot, viewport, setVal, click, finish } = await open({ port: 9346, tag: 'review' });
 const load = async () => { await send('Page.navigate', { url: BASE }); await until(`document.readyState === 'complete' && !!window.__rev`); await sleep(300); };
 const key = async (k, code, vk) => { for (const t of ['rawKeyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type: t, key: k, code, windowsVirtualKeyCode: vk }); };
 // a real mouse click in the middle of an element, so hit-testing through the overlays is part of the check
@@ -147,6 +149,72 @@ try {
   await key('Escape', 'Escape', 27); await sleep(100);
   check('search: Esc closes it and focus returns to the button', await js(`document.getElementById('finder').hidden && document.activeElement.id === 'btn-find' && !document.getElementById('stage').inert`));
 
+  // ---- CSV: export what the list shows, import a sheet of applications ----
+  const tmp = fs.mkdtempSync(path.join(OUT, 'csv-'));                                  // downloads and the files to import live here and nowhere else
+  try {
+    await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: tmp });
+    await js(`localStorage.clear()`); await load();
+    check('csv: the desk button says it also imports and exports', (await js(`document.getElementById('btn-find').textContent`)) === '查詢／匯入匯出');
+    await mouse('#btn-find'); await sleep(100);
+    check('csv: the finder offers export, import and the template', await js(`['#btn-export', '#btn-import', '#btn-template'].every((s) => { const b = document.querySelector(s); return b && b.getBoundingClientRect().width > 0 && b.classList.contains('ghost'); })`));
+    const HEAD = ['申請編號', '狀態', '申請帳號', '申請單位', '申請人', 'Email', '停車校區', '活動日期', '結束日期', '活動名稱', '車號', '姓名', '聯絡電話', '進入時間', '離開時間', '隔日離開', '申請時間', '退回原因'];
+    const BASE = { 申請單位: '體育學系', 申請人: '王小明', Email: 'wang@utaipei.edu.tw', 停車校區: '博愛校區', 活動日期: '2099-01-05', 活動名稱: '匯入測試活動', 車號: 'IMP-1001', 姓名: '王委員', 聯絡電話: '0912345678', 進入時間: '09:00', 離開時間: '12:00' };
+    const sheetText = (rows, head = HEAD) => '\uFEFF' + [head.join(','), ...rows.map((o) => head.map((h) => o[h] ?? '').join(','))].join('\r\n');
+    const rowsOf = () => js(`UTP.csv.parse(__rev.lastExport.text).length - 1`);
+    const label = () => js(`document.getElementById('btn-export').textContent`);
+    await click('#btn-export');
+    const ex = await rev(`__rev.lastExport`), cars = (list) => list.reduce((n, r) => n + r.guests.length, 0);
+    const demos = await rev(`UTP.store.all()`);
+    check('csv export: the file starts with a BOM and the header, and has a row per vehicle of every listed application', ex.text.startsWith('\uFEFF' + HEAD.join(',') + '\r\n') && /^臨時停車申請_\d{8}\.csv$/.test(ex.name) && (await rowsOf()) === cars(demos), `${ex.name} ${await rowsOf()} vs ${cars(demos)}`);
+    check('csv export: the button counts the applications listed', (await label()) === '匯出 CSV（5 件）');
+    check('csv export: rows follow the order of the list', (await js(`UTP.csv.parse(__rev.lastExport.text)[1][0] === document.querySelector('#findlist .rec .plate').textContent`)));
+    await click('[data-status="head"]');
+    await click('#btn-export');
+    check('csv export: narrowing the filter changes the count and the rows', (await label()) === '匯出 CSV（2 件）' && (await rowsOf()) === 3 && (await js(`UTP.csv.parse(__rev.lastExport.text).slice(1).every((r) => r[1] === '等待單位主管核章')`)));
+    await click('[data-status="returned"]');
+    check('csv export: nothing listed, nothing to export', (await label()) === '匯出 CSV（0 件）' && await js(`document.getElementById('btn-export').disabled`));
+    await click('#btn-find-clear');
+    await click('#btn-template');
+    check('csv template: just the header row', (await js(`__rev.lastExport.name`)) === '臨時停車申請_匯入範本.csv' && (await js(`UTP.csv.parse(__rev.lastExport.text).length`)) === 1);
+    let got = []; for (let i = 0; i < 30 && got.length < 2; i++) { got = fs.readdirSync(tmp).filter((f) => !f.endsWith('.crdownload')); if (got.length < 2) await sleep(100); }
+    check('csv download: both files really arrive, with the BOM in front', got.length === 2 && got.every((f) => fs.readFileSync(path.join(tmp, f)).subarray(0, 3).toString('hex') === 'efbbbf'), got.join());
+
+    const store0 = await js(`UTP.store.all().length`), head0 = await rev(`__rev.queue('head')`);
+    const picked = async (file) => {                                                   // the real file input, as a person choosing a file would use it
+      const { result } = await send('Runtime.evaluate', { expression: `document.getElementById('find-file')` });
+      await send('DOM.enable'); await send('DOM.setFileInputFiles', { files: [file], objectId: result.result.objectId });
+      return until(`document.getElementById('find-io').textContent !== ''`);
+    };
+    const good = path.join(tmp, '匯入測試.csv'), thin = path.join(tmp, '缺欄位.csv');
+    fs.writeFileSync(good, sheetText([BASE, { ...BASE, 車號: 'IMP-1002', 姓名: '李委員' }, { ...BASE, 活動名稱: '壞車號活動', 車號: 'AB' }, { ...BASE, 申請編號: 'UT-DEMO-101' }]));
+    fs.writeFileSync(thin, sheetText([BASE], HEAD.filter((h) => h !== '車號')));
+    await picked(good);
+    const io = await js(`document.getElementById('find-io').textContent`);
+    check('csv import: the preview counts what will be filed, skipped and refused, naming the row', io.includes('可匯入 1 件（2 輛車）') && io.includes('1 件的編號已存在，會略過') && io.includes('1 件有問題，不會匯入') && io.includes('第 4 列：') && io.includes('等待單位主管核章'), io);
+    check('csv import: the file is only read: nothing is stored yet, and there is a go button', (await js(`UTP.store.all().length`)) === store0 && (await js(`document.getElementById('btn-import-go').textContent`)) === '匯入 1 件');
+    await shot('r09d-import-preview.jpg');
+    await click('#btn-import-cancel');
+    check('csv import: cancel clears the preview and leaves the store alone', (await js(`document.getElementById('find-io').textContent`)) === '' && (await js(`UTP.store.all().length`)) === store0 && same(await rev(`__rev.queue('head')`), head0));
+    await picked(good);
+    check('csv import: the same file can be picked again', !!(await js(`document.getElementById('btn-import-go')`)));
+    await key('Escape', 'Escape', 27); await sleep(100); await mouse('#btn-find'); await sleep(100);
+    check('csv import: closing the finder drops the pending import', (await js(`document.getElementById('find-io').textContent`)) === '');
+    await picked(good); await click('#btn-import-go'); await sleep(100);
+    const made = await js(`UTP.store.all().find((r) => r.imported)?.id`);
+    check('csv import: the application is filed at the unit head’s desk, and nothing else changed', !!made && (await rev(`__rev.queue('head')`)).includes(made) && (await js(`UTP.store.all().length`)) === store0 + 1 && (await js(`UTP.store.get('UT-DEMO-101').guests.length`)) === 3);
+    check('csv import: the result says how many were filed', (await js(`document.querySelector('#find-io .okline')?.textContent ?? ''`)).includes('已匯入 1 件（2 輛車）'));
+    check('csv import: the list shows it with the CSV 匯入 tag', await js(`[...document.querySelectorAll('#findlist .rec')].some((a) => a.querySelector('.plate').textContent === ${JSON.stringify(made)} && a.querySelector('.tag.muted')?.textContent === 'CSV 匯入')`));
+    await shot('r09e-import-done.jpg');
+    await picked(thin);
+    check('csv import: a file with a column missing is refused by name, with no go button', await js(`(() => { const n = document.querySelector('#find-io .note.bad'); return !!n && n.textContent.includes('車號') && n.textContent.includes('缺欄位.csv') && !document.getElementById('btn-import-go'); })()`));
+    await click('#btn-import-cancel');
+    await key('Escape', 'Escape', 27); await sleep(100);
+    await click('[data-role="head"]'); await mouse('#btn-find'); await sleep(100);
+    await click(`[data-take="${made}"]`); await idle();
+    check('csv import: on the sheet the tag says CSV 匯入, not 來自申請端', (await js(`__rev.current`)) === made && (await js(`document.querySelector('#sheet .docno').textContent`)).includes('CSV 匯入') && !(await js(`document.querySelector('#sheet .docno').textContent`)).includes('來自申請端'));
+    await key('Escape', 'Escape', 27); await idle();
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+
   // ---- phone ----
   await js(`localStorage.clear()`);
   await viewport(390, 844, true);
@@ -157,6 +225,7 @@ try {
   await shot('r10-mobile-desk.jpg');
   await mouse('#btn-find'); await sleep(100);
   check('mobile: search opens from the desk and fits the width', await js(`(() => { const v = document.getElementById('finder'); return !v.hidden && v.scrollWidth <= v.clientWidth + 1; })()`));
+  check('mobile: the export, import and template buttons fit inside the width', await js(`[...document.querySelectorAll('.ioacts .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.width > 0; })`));
   await shot('r10b-mobile-search.jpg'); await key('Escape', 'Escape', 27); await sleep(100);
   const [tx, ty] = await js(`(() => { const r = document.querySelector('#in-hot .sheets').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tx, y: ty }] }); await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });

@@ -105,6 +105,15 @@ h2 { font-size: 21px; }
 .findrow { display: grid; grid-template-columns: 1fr 210px; gap: 10px; }
 .chips button[aria-pressed=true] { border-color: var(--brand); background: var(--brand); color: #fff; }
 .chips i { font-style: normal; opacity: .7; margin-left: 2px; }
+.findbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 12px; }
+.findbar .meta { margin: 0; }
+.ioacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ioacts .btn { height: 34px; padding: 0 12px; font-size: 13px; }
+#find-io:empty { display: none; }
+#find-io { margin: 0 0 14px; }
+#find-io p { margin: 0 0 8px; }
+#find-io ul { margin: 0 0 10px; padding-left: 20px; font-size: 13px; color: var(--bad); }
+#find-io .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .history { margin: 0 0 10px; }
 .history summary { cursor: pointer; width: fit-content; padding: 4px 0; font-size: 14px; font-weight: 700; color: var(--brand); }
 .history .log { font-size: 13px; }

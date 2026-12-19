@@ -178,3 +178,106 @@ test('works for the visit when storage is blocked', () => {
   } finally { Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true }); }
 });
 test('text is escaped', () => { assert.equal(U.esc('<b a="1">&\'</b>'), '&lt;b a=&quot;1&quot;&gt;&amp;&#39;&lt;/b&gt;'); });
+
+/* ---------- CSV: export, import ---------- */
+const HEAD = ['申請編號', '狀態', '申請帳號', '申請單位', '申請人', 'Email', '停車校區', '活動日期', '結束日期', '活動名稱', '車號', '姓名', '聯絡電話', '進入時間', '離開時間', '隔日離開', '申請時間', '退回原因'];
+const BASE = { 申請單位: '體育學系', 申請人: '王小明', Email: 'wang@utaipei.edu.tw', 停車校區: '博愛校區', 活動日期: '2099-01-05', 活動名稱: '評鑑訪視', 車號: 'ABC-1234', 姓名: '王委員', 聯絡電話: '0912345678', 進入時間: '09:00', 離開時間: '12:00' };
+const sheet = (rows, head = HEAD) => U.csv.stringify([head, ...rows.map((o) => head.map((h) => o[h] ?? ''))]);
+const app = (over = {}) => ({ ...BASE, ...over });
+
+test('csv: parse and stringify round-trip awkward cells', () => {
+  const rows = [['a,b', 'say "hi"', 'line1\nline2', 'x\r\ny', ' padded ', 'plain', ''], ['2', '3', '', '', '', '', 'z']];
+  assert.deepEqual(U.csv.parse(U.csv.stringify(rows)), rows);
+  assert.equal(U.csv.stringify([['a', 'b'], ['c,d', ' e']]), 'a,b\r\n"c,d"," e"');
+  assert.deepEqual(U.csv.parse('\uFEFFa,b\r\n1,2'), [['a', 'b'], ['1', '2']]);                       // BOM stripped
+  assert.deepEqual(U.csv.parse('a,b\r1,2\n3,4\r\n'), [['a', 'b'], ['1', '2'], ['3', '4']]);          // CR, LF and CRLF line ends
+  assert.deepEqual(U.csv.parse('a,b\n\n , \n1,2\n'), [['a', 'b'], ['1', '2']]);                      // all-blank rows dropped
+  assert.deepEqual(U.csv.parse('a;b;c\n1,5;2;3'), [['a', 'b', 'c'], ['1,5', '2', '3']]);
+  assert.deepEqual(U.csv.parse('a\tb\n1\t"2\t3"'), [['a', 'b'], ['1', '2\t3']]);
+  assert.deepEqual(U.csv.parse(''), []);
+});
+test('csv: exported applications are all skipped here, and come back whole in a fresh store', () => {
+  const S = U.store, now = at(2026, 12, 14);
+  S.submit(form({ event: '評鑑, "訪視"', dateEnd: '2099-01-07', guests: [guest(), guest({ plate: 'XYZ-5678', name: '李委員', overnight: true, from: '22:00', to: '06:00' })] }), 'u1', now);
+  const b = S.submit(form({ unit: '音樂學系', campus: '天母校區', email: 'b@utaipei.edu.tw' }), 'u2', now);
+  S.decide(b.id, 'head', 'return', '請補資料');
+  const all = S.all(), text = U.csv.export(all);
+  assert.ok(text.startsWith('\uFEFF' + HEAD.join(',') + '\r\n'));
+  assert.equal(U.csv.parse(text).length, 1 + all.reduce((n, r) => n + r.guests.length, 0));
+  const same = U.csv.read(text);
+  assert.equal(same.fatal, ''); assert.equal(same.ready.length, 0); assert.equal(same.skipped.length, all.length); assert.equal(same.errors.length, 0);
+  const rows = U.csv.parse(text), status = rows.find((r) => r[0] === b.id);
+  assert.equal(status[1], '已退回，待修改'); assert.equal(status[17], '請補資料'); assert.equal(status[2], 'u2');
+  assert.equal(rows.find((r) => r[0] === all[0].id)[8], all[0].dateEnd);
+  storage.clear(); U = fresh();
+  const plan = U.csv.read(text), mine = all.filter((r) => !r.demo);
+  assert.equal(plan.skipped.length, all.length - mine.length);                                         // the demo ones exist in any store
+  assert.deepEqual(plan.ready.map((x) => x.id), mine.map((r) => r.id));
+  plan.ready.forEach((x, i) => { for (const k of ['unit', 'applicant', 'email', 'campus', 'date', 'dateEnd', 'event', 'guests']) assert.deepEqual(x.form[k], mine[i][k], k); assert.equal(x.form.user, mine[i].user); });
+  assert.equal(plan.cars, mine.reduce((n, r) => n + r.guests.length, 0));
+});
+test('csv: what Excel does to a re-saved file is put right', () => {
+  const m = { 活動日期: '2099/1/5', 停車校區: '博愛', 進入時間: '9:00', 離開時間: '12:00:00', 聯絡電話: '912345678' };
+  const plan = U.csv.read(sheet([app(m), app({ ...m, 車號: 'xyz-5678', 聯絡電話: "'+886912345678", 隔日離開: '是', 進入時間: '09:00:00', 離開時間: '06:00' })]));
+  assert.equal(plan.errors.length, 0, JSON.stringify(plan.errors)); assert.equal(plan.ready.length, 1);
+  const f = plan.ready[0].form;
+  assert.equal(f.date, '2099-01-05'); assert.equal(f.campus, '博愛校區'); assert.equal(f.user, null);
+  assert.deepEqual(f.guests, [{ plate: 'ABC-1234', name: '王委員', phone: '0912345678', from: '09:00', to: '12:00', overnight: false },
+    { plate: 'XYZ-5678', name: '王委員', phone: '+886912345678', from: '09:00', to: '06:00', overnight: true }]);
+  assert.equal(U.csv.read(sheet([app({ 活動日期: '2099.02.30' })])).errors.length, 1);                 // not a real day
+  assert.match(U.csv.read(sheet([app({ 進入時間: '25:00' })])).errors[0].text, /進入時間/);
+});
+test('csv: rows become applications by number, or by identical application fields', () => {
+  const plan = U.csv.read(sheet([app(), app({ 活動名稱: '另一場', 車號: 'DEF-3690' }), app({ 車號: 'GHJ-4812' }), app({ 申請編號: 'UT-20250101-007', 車號: 'KLM-2468' }), app({ 申請編號: 'UT-20250101-007', 活動名稱: '打錯的名稱', 車號: 'NPQ-7531' })]));
+  assert.equal(plan.errors.length, 0, JSON.stringify(plan.errors));
+  assert.deepEqual(plan.ready.map((x) => [x.id, x.form.event, x.form.guests.map((g) => g.plate)]), [
+    [null, '評鑑訪視', ['ABC-1234', 'GHJ-4812']], [null, '另一場', ['DEF-3690']], ['UT-20250101-007', '評鑑訪視', ['KLM-2468', 'NPQ-7531']]]);
+  assert.deepEqual(plan.ready.map((x) => x.rows), [[2, 4], [3], [5, 6]]);
+  assert.equal(plan.cars, 5);
+  assert.equal(U.csv.read(sheet([app({ 申請編號: 'foreign-1' })])).ready[0].id, null);                 // not a number of ours: a new one is assigned
+});
+test('csv: a bad row rejects only its application; a bad file says why', () => {
+  const text = sheet([app(), app({ 活動名稱: '壞的', 車號: 'AB' }), app({ 活動名稱: '好的', 申請人: '' })]).replace('\r\n', '\r\n\r\n');   // a blank line is a spreadsheet row too
+  const plan = U.csv.read(text);
+  assert.deepEqual(plan.ready.map((x) => x.form.event), ['評鑑訪視']);
+  assert.equal(plan.bad, 2);
+  assert.deepEqual(plan.errors.map((e) => e.row), [4, 5]);
+  assert.match(plan.errors[0].text, /車號/); assert.match(plan.errors[1].text, /申請人/);
+  const dropped = U.csv.read(sheet([app()], HEAD.filter((h) => h !== '車號')));
+  assert.match(dropped.fatal, /車號/); assert.equal(dropped.ready.length, 0);
+  assert.notEqual(U.csv.read('').fatal, ''); assert.notEqual(U.csv.read('\uFEFF').fatal, '');
+  assert.notEqual(U.csv.read(U.csv.template()).fatal, '');                                              // only the header row
+  assert.equal(U.csv.read(sheet([app({ 活動日期: '2000-01-05' })])).errors.length, 0);                  // short notice is the reviewer's check, not a reason to refuse
+  assert.match(U.csv.read(sheet([app({ 結束日期: '2099-01-04' })])).errors[0].text, /結束日期/);
+});
+test('csv: importAll files them at the unit head’s desk, once', () => {
+  const S = U.store, now = at(2026, 12, 14), first = S.submit(form(), 'u1', now);
+  const plan = U.csv.read(sheet([app(), app({ 活動名稱: '第二場' }), app({ 申請編號: 'UT-20250101-007', 活動名稱: '舊編號' }), app({ 申請帳號: 'u9', 活動名稱: '有帳號' }), app({ 申請編號: first.id, 活動名稱: '已有' })]));
+  assert.equal(plan.skipped.length, 1); assert.equal(plan.ready.length, 4);
+  let n = 0; S.onChange(() => n++);
+  const made = S.importAll(plan.ready, now);
+  assert.equal(n, 1);
+  assert.deepEqual(made.map((r) => r.id), ['UT-20261214-002', 'UT-20261214-003', 'UT-20250101-007', 'UT-20261214-004']);
+  for (const r of made) { assert.equal(r.stage, 1); assert.equal(r.imported, true); assert.equal(r.log.length, 1); assert.equal(r.log[0].note, '由審核端從 CSV 匯入'); assert.equal(r.createdAt, now.toISOString()); }
+  assert.ok(made.every((r) => S.queue('head').some((q) => q.id === r.id)));
+  assert.deepEqual(S.mine('u9').map((r) => r.event), ['有帳號']); assert.equal(made[0].user, null);
+  assert.equal(S.get('UT-20250101-007').imported, true);
+  assert.equal(new Set(S.all().map((r) => r.id)).size, S.all().length);
+  assert.deepEqual(S.importAll(plan.ready, now), []); assert.equal(n, 1);                              // nothing new: no write, no change
+  assert.equal(S.all().filter((r) => r.imported).length, 4);
+});
+test('csv: text that would run as a formula is guarded on the way out and restored on the way in', () => {
+  const r = U.store.submit(form({ event: '=HYPERLINK("http://x","y")', guests: [guest({ phone: '+886912345678' })] }), 'u1');
+  const text = U.csv.export([r]), row = U.csv.parse(text)[1];
+  assert.equal(row[9], `'=HYPERLINK("http://x","y")`); assert.equal(row[12], "'+886912345678");
+  const f = U.csv.read(text, []).ready[0].form;
+  assert.equal(f.event, '=HYPERLINK("http://x","y")'); assert.equal(f.guests[0].phone, '+886912345678');
+  assert.equal(U.csv.read(text, []).ready[0].id, r.id);
+});
+test('csv: decode takes UTF-8 with or without a BOM, and falls back to Big5', () => {
+  const utf8 = new TextEncoder().encode('臨停申請');
+  assert.equal(U.csv.decode(Uint8Array.of(0xEF, 0xBB, 0xBF, ...utf8)), '臨停申請');
+  assert.equal(U.csv.decode(utf8), '臨停申請');
+  assert.equal(U.csv.decode(utf8.buffer.slice(utf8.byteOffset, utf8.byteOffset + utf8.byteLength)), '臨停申請');   // an ArrayBuffer, as File.arrayBuffer() gives
+  assert.equal(U.csv.decode(Uint8Array.of(193, 123, 176, 177, 165, 211, 189, 208)), '臨停申請');           // the same four characters as Big5 (Python 'big5' encoder)
+});
