@@ -15,7 +15,7 @@ const W = ([x, y]) => [x * U, -y * U];
 // The route follows OSM's mapped driveways: 愛國西路 frontage road (one-way, westbound) → main gate in-lane →
 // junction in front of 行政大樓 → east driveway to the mapped parking entrance beside 公誠樓.
 const R_SHARED = [[78, -114.6], [-6, -104], [-15.5, -101.5], [-18, -91], [-16.2, -82], [-19, -76], [-18, -67], [-15, -48]];
-const R_APPLY = [[12, -51], [22, -53], [34, -54], [43, -55], [47, -56], [91, -61], [93, -62], [104, -63], [107, -62.7], [108, -61.6], [108, -60.5]];   // stops just short of the mapped parking entrance at (108, -56)
+const R_APPLY = [[12, -51], [22, -53], [34, -54], [43, -55], [47, -56], [91, -61], [93, -62], [104, -63], [107.2, -62.7], [108.3, -61.6], [108.3, -60.5]];   // stops just short of the mapped parking entrance at (108.5, -56.4)
 const R_SEARCH = [[-40, -45.1]];
 function roundedPath(ptsM, radM = 5) {
   const p = ptsM.map(W), r0 = radM * U; let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
@@ -48,8 +48,15 @@ const FORK_LEN = lenAt('apply', [-16.2, -56]);   // both routes are identical up
 let barrierEl, carEl;
 const TREES = [];                             // [x, y, crown radius] in metres, shared by the map and the first-person view
 const BARRIER = W([-14.6, -90.6]);               // barrier position is illustrative; OSM does not map it
-const BARRIER2 = W([111.2, -56.9]);              // second barrier at the mapped parking entrance (also illustrative)
+const BARRIER2 = W([111.2, -56.4]);              // second barrier, level with the mapped parking entrance (also illustrative)
 let barrier2El;
+// Car park entrance where the application route ends, in metres. OSM maps only a point here (amenity=parking_entrance:
+// the way into an underground or multi-storey car park), so the ramp, its walls and its canopy are illustrative.
+// x0–x1: ramp lane; top: where it starts to drop (north of the barrier); mouth–end: the part under the canopy.
+// The strip between 公誠樓 and the campus wall narrows from 7 m at the barrier to 5.6 m by the canopy's far end (the
+// building's east wall runs 7° east of north), so the ramp is one 4 m lane against the campus wall and stops short
+// enough to leave at least half a metre of paving between it and the building all the way along.
+const GARAGE = { x0: 106.5, x1: 110.5, top: -55.2, mouth: -47, end: -43, h: 3.6, road: 108.3 };   // road: centre line of the driveway that arrives here
 
 (function buildWorld() {
   const g = (parent = world) => S('g', {}, parent);
@@ -168,6 +175,26 @@ let barrier2El;
   [D_APPLY, D_SEARCH].forEach((d) => stroke(d, '#f6f3ea', 6.6 * U));
   drive.forEach((rd) => stroke(poly(rd.p), '#565c63', widthM(rd) * U));
   [D_APPLY, D_SEARCH].forEach((d) => stroke(d, '#565c63', 5.4 * U));
+
+  // car park entrance: the driveway is squared off into a level apron at the barrier, then a ramp drops north between
+  // two retaining walls and goes under a canopy (the canopy itself is drawn with the buildings, further down)
+  const quadM = (x0, y0, x1, y1) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) + 'Z';
+  { const { x0, x1, top, mouth, end } = GARAGE, cx = (x0 + x1) / 2, gar = g(marks), put = (d, attrs) => S('path', { d, ...attrs }, gar); gar.setAttribute('id', 'garage');
+    const lg = S('linearGradient', { id: 'ramp-grad', gradientUnits: 'userSpaceOnUse', x1: 0, y1: -top * U, x2: 0, y2: -end * U }, defs);
+    [[0, '#565c63'], [0.3, '#484d54'], [0.65, '#2b2f34'], [1, '#131517']].forEach(([offset, c]) => S('stop', { offset, 'stop-color': c }, lg));
+    // apron: as wide as the driveway (5.4 m, 0.6 m kerbs) where the car waits, narrowing to the ramp over its last 2.5 m
+    const taper = (hw, ex) => poly([[GARAGE.road - hw, top - 5.3], [GARAGE.road + hw, top - 5.3], [GARAGE.road + hw, top - 2.5], [x1 + ex, top], [x0 - ex, top], [GARAGE.road - hw, top - 2.5]]) + 'Z';
+    put(taper(3.3, 0.35), { fill: '#f6f3ea' }); put(taper(2.7, 0), { fill: '#565c63' });
+    put(quadM(x0 - 0.35, top, x1 + 0.35, end), { fill: '#e4e0d4', stroke: 'rgba(60,55,45,.3)', 'stroke-width': 1 });   // retaining walls
+    put(quadM(x0, top, x1, end), { fill: 'url(#ramp-grad)', id: 'garage-ramp' });                            // the ramp gets darker as it drops
+    let grooves = ''; for (let y = top + 0.6; y < mouth; y += 0.6) grooves += poly([[x0 + 0.4, y], [x1 - 0.4, y]]);
+    put(grooves, { fill: 'none', stroke: 'rgba(255,255,255,.1)', 'stroke-width': 1 });                      // anti-slip grooves
+    put(poly([[x0 + 0.2, top], [x0 + 0.2, mouth]]) + poly([[x1 - 0.2, top], [x1 - 0.2, mouth]]), { fill: 'none', stroke: 'rgba(233,200,74,.8)', 'stroke-width': 0.12 * U });
+    put(poly([[cx - 0.18, top + 1], [cx - 0.18, top + 2.6], [cx - 0.6, top + 2.6], [cx, top + 3.9], [cx + 0.6, top + 2.6], [cx + 0.18, top + 2.6], [cx + 0.18, top + 1]]) + 'Z', { fill: 'rgba(255,255,255,.78)' });
+    put(poly([[x0, top], [x0 + 1.7, mouth], [x0, mouth]]) + 'Z', { fill: 'rgba(0,0,0,.22)' });            // the west wall's shadow widens with the depth
+    put(quadM(x0, mouth - 1.4, x1, mouth), { fill: 'rgba(0,0,0,.3)' });                                     // the canopy's shadow
+    // plate reader on the driver's side, just before the barrier
+    const [px, py] = W([GARAGE.road - 3, top - 3]); rect(gar, px - 2, py - 3.5, 6, 10, 'rgba(0,0,0,.2)', 1.5); rect(gar, px - 3, py - 5, 6, 10, '#f2c230', 1.5, { stroke: 'rgba(0,0,0,.4)', 'stroke-width': 0.8 }); rect(gar, px - 1.6, py - 3.6, 3.2, 3, '#27333f', 0.6); }
 
   // lane lines: dashed white between lanes, solid double yellow down the middle of two-way streets
   const offset = (p, dM) => p.map(([x, y], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x - (b[1] - a[1]) / L * dM, y + (b[0] - a[0]) / L * dM]; });
@@ -311,14 +338,34 @@ let barrier2El;
     if (b.n) { const [x, y] = W(labelAt), small = ['警衛室', '集會台', '體育器材室', '地下學生餐廳'].includes(b.n); S('text', { x, y: y + 8, 'text-anchor': 'middle', 'font-size': small ? 15 : 24, fill: 'rgba(20,30,26,.82)', stroke: 'rgba(255,255,255,.6)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, labels).textContent = SHORT[b.n] || b.n; }
   });
 
+  // canopy over the ramp mouth, leaning like the buildings: a striped header beam facing the driver, a flat roof behind it
+  const canopyTop = LEAN * GARAGE.h;
+  { const { x0, x1, mouth, end } = GARAGE, a = x0 - 0.35, b = x1 + 0.35, s = canopyTop;
+    pattern('hazard', 10, (p, z) => { p.setAttribute('patternTransform', 'skewX(-35)'); rect(p, 0, 0, z, z, '#f2c230'); rect(p, 0, 0, z / 2, z, '#2b2f35'); });
+    S('path', { d: quadM(a, mouth + s, b, end + s), fill: 'rgba(30,40,35,.2)', transform: 'translate(3 4)' }, bld);
+    S('path', { d: quadM(a, mouth, b, mouth + s), fill: 'url(#hazard)', stroke: 'rgba(0,0,0,.4)', 'stroke-width': 0.8 }, bld);
+    S('path', { d: quadM(a, mouth + s, b, end + s), fill: '#d3d7da', stroke: 'rgba(255,255,255,.65)', 'stroke-width': 1.6, 'stroke-linejoin': 'round', id: 'garage-canopy' }, bld);
+    let seams = ''; for (let x = a + 1.2; x < b - 0.6; x += 1.2) seams += poly([[x, mouth + s + 0.25], [x, end + s - 0.25]]);
+    S('path', { d: seams, fill: 'none', stroke: 'rgba(60,70,80,.16)', 'stroke-width': 1 }, bld); }
+
   // night: one dark wash over the ground, buildings and trees, then lit windows on top (labels and signs stay readable)
   rect(nightShade, -6000, -6000, 12000, 12000, 'rgba(10,18,42,.62)');
   if (litWins) S('path', { d: litWins, fill: '#ffd36b', opacity: 0.85 }, nightGlow);
+  // the car park entrance is lit: light spilling out of the mouth, and a row of lamps on each retaining wall
+  { const { x0, x1, top, mouth } = GARAGE, rg = S('radialGradient', { id: 'garage-glow' }, defs), lamp = '#ffd36b';
+    S('stop', { offset: 0, 'stop-color': lamp, 'stop-opacity': 0.9 }, rg); S('stop', { offset: 1, 'stop-color': lamp, 'stop-opacity': 0 }, rg);
+    const [mx, my] = W([(x0 + x1) / 2, mouth - 0.3]); S('ellipse', { cx: mx, cy: my, rx: 3.4 * U, ry: 3 * U, fill: 'url(#garage-glow)' }, nightGlow);
+    for (const x of [x0 - 0.17, x1 + 0.17]) for (let y = top + 1.4; y < mouth - 1; y += 2.6) { const [X, Y] = W([x, y]); S('circle', { cx: X, cy: Y, r: 1.1 * U, fill: 'url(#garage-glow)', opacity: 0.5 }, nightGlow); S('circle', { cx: X, cy: Y, r: 0.2 * U, fill: lamp }, nightGlow); } }
 
   // trees: surveyed street-tree pits, OSM tree rows (one every 7 m) and single trees; each crown is a scalloped blob
   const greens = ['#6fae6b', '#5d9d63', '#83bb72', '#4f8f5c'];
-  const tree = ([x, y], rad) => { TREES.push([x / U, -y / U, rad / U]);
-    const tone = greens[Math.floor(r() * greens.length)], n = 7, rot = r() * 6.28; let d = '';
+  // Nothing grows on the car park ramp or in the lane leading to it: a tree that would stand there is left out, and the
+  // crowns beside it stop short of the retaining walls. (The random numbers are drawn first, so every other tree is unchanged.)
+  const laneGap = (x, y) => Math.hypot(Math.max(GARAGE.x0 - x, 0, x - GARAGE.x1), Math.max(GARAGE.top - 6.8 - y, 0, y - GARAGE.end - canopyTop));
+  const tree = ([x, y], rad) => {
+    const tone = greens[Math.floor(r() * greens.length)], n = 7, rot = r() * 6.28, gap = laneGap(x / U, -y / U); let d = '';
+    if (gap < 1.5) return; rad = Math.min(rad, (gap - 0.35) * U);
+    TREES.push([x / U, -y / U, rad / U]);
     for (let k = 0; k <= n; k++) { const a = rot + k / n * Math.PI * 2, px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad; d += k ? `A${(rad * 0.5).toFixed(1)} ${(rad * 0.5).toFixed(1)} 0 0 1 ${px.toFixed(1)} ${py.toFixed(1)}` : `M${px.toFixed(1)} ${py.toFixed(1)}`; }
     S('circle', { cx: x + rad * 0.22, cy: y + rad * 0.3, r: rad * 1.05, fill: 'rgba(30,60,35,.2)' }, trees);
     S('path', { d: d + 'Z', fill: tone, stroke: shade(tone, 0.82), 'stroke-width': 1.2 }, trees);
@@ -338,7 +385,8 @@ let barrier2El;
   };
   sign([-33, -95.5], '大門 · 愛國西路1號', 190);
   sign([-3.5, -42.2], '停車場入口 →', 150);
-  B.points.filter((p) => p.k === 'parking_entrance').forEach((p) => { const [x, y] = W(p.p); S('circle', { cx: x, cy: y, r: 20, fill: '#1f5fa8', stroke: '#fff', 'stroke-width': 3 }, signs); S('text', { x, y: y + 9, 'text-anchor': 'middle', 'font-size': 26, fill: '#fff' }, signs).textContent = 'P'; });
+  // P at every mapped car park entrance; the one this route ends at carries it on its canopy, clear of the car and the barrier
+  B.points.filter((p) => p.k === 'parking_entrance').forEach((p) => { const here = laneGap(...p.p) < 1, [x, y] = W(here ? [(GARAGE.x0 + GARAGE.x1) / 2, (GARAGE.mouth + GARAGE.end) / 2 + canopyTop] : p.p); S('circle', { cx: x, cy: y, r: 20, fill: '#1f5fa8', stroke: '#fff', 'stroke-width': 3, ...(here ? { id: 'garage-p' } : {}) }, signs); S('text', { x, y: y + 9, 'text-anchor': 'middle', 'font-size': 26, fill: '#fff' }, signs).textContent = 'P'; });
 
   // barrier across the in-lane (pivot on the east side); drawn closed, rotated open by draw()
   barrierEl = g(signs);
@@ -850,5 +898,5 @@ if (state.user) ensure('choose');             // signed in on another page alrea
 layout(); cur = prevCur = targetLen(); draw();
 setCarColour(carColour);
 setNight(false);                              // always starts in daylight; the button switches to the night view
-window.__poc = { state, HOLIDAYS: UTP.HOLIDAYS, get cur() { return cur; }, get target() { return targetLen(); }, get barrier() { return barrier; }, get pendingY() { return pendingY; }, carMotion, total, STN, knots: () => knots, MIN_DATE };
+window.__poc = { state, GARAGE, HOLIDAYS: UTP.HOLIDAYS, get cur() { return cur; }, get target() { return targetLen(); }, get barrier() { return barrier; }, get pendingY() { return pendingY; }, carMotion, total, STN, knots: () => knots, MIN_DATE };
 UTP.ui.header('apply.html');
