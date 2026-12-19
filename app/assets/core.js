@@ -134,6 +134,13 @@
     ].map((r) => ({ ...r, demo: true, dateEnd: '', returned: null, withdrawn: null }));
   }
 
+  // next free "UT-<day>-NNN": starts after the day's numbers already used, then steps past any that are taken
+  function nextId(used, day) {
+    let seq = [...used].filter((x) => x.startsWith(`UT-${day}-`)).length + 1, id;
+    do { id = `UT-${day}-${String(seq++).padStart(3, '0')}`; } while (used.has(id));
+    return id;
+  }
+
   const listeners = new Set();
   const changed = () => listeners.forEach((fn) => { try { fn(); } catch { /* one listener must not stop the others */ } });
   if (root.addEventListener) root.addEventListener('storage', (e) => { if (e.key === KEY || e.key === SESSION) changed(); });   // another tab
@@ -179,13 +186,27 @@
     /** File a new application. Returns the stored record, or null when the form does not pass the rules. */
     submit(form, user, now = new Date()) {
       if (!formOK(form, minDate(now))) return null;
-      const s = load(), day = ymd(now).replace(/-/g, '');
-      let seq = s.records.filter((r) => r.id.startsWith(`UT-${day}-`)).length + 1, id;
-      do { id = `UT-${day}-${String(seq++).padStart(3, '0')}`; } while (s.records.some((r) => r.id === id));
+      const s = load(), id = nextId(new Set(s.records.map((r) => r.id)), ymd(now).replace(/-/g, ''));
       const at = now.toISOString();
       const rec = { id, user: user || null, createdAt: at, ...store._fields(form), stage: 1, returned: null, withdrawn: null, log: [{ role: 'applicant', action: 'submit', at, note: '', prev: 0 }] };
       s.records.unshift(rec); writeJSON(KEY, s); changed();
       return rec;
+    },
+    /** File a batch the reviewer read from a CSV (csv.read(...).ready). Each starts at the unit head's desk like any new
+        application; a number that already exists is skipped, never overwritten. One write and one change for the batch. */
+    importAll(ready, now = new Date()) {
+      const s = load(), day = ymd(now).replace(/-/g, ''), at = now.toISOString(), taken = new Set(store.all().map((r) => r.id)), made = [];
+      const used = new Set([...taken, ...ready.map((x) => x.id).filter(Boolean)]);       // numbers given by the file are kept free for their own applications
+      for (const item of ready) {
+        if (item.id && taken.has(item.id)) continue;
+        const id = item.id || nextId(used, day), form = item.form;
+        used.add(id); taken.add(id);
+        item.id = id;                                                            // remembered on the plan, so filing the same plan twice cannot duplicate anything
+        made.push({ id, user: form.user || null, imported: true, createdAt: at, ...store._fields(form), stage: 1, returned: null, withdrawn: null,
+          log: [{ role: 'applicant', action: 'submit', at, note: '由審核端從 CSV 匯入', prev: 0 }] });
+      }
+      if (made.length) { s.records.unshift(...made); writeJSON(KEY, s); changed(); }       // in file order, so equal filing times keep the order of the sheet
+      return made;
     },
     /** Send a returned application again after editing it. It starts the sign-off chain over. */
     resubmit(id, form, now = new Date()) {
@@ -490,6 +511,112 @@
   }
   if (root.document && root.MutationObserver) datePicker(root.document);
 
+  /* ---------- CSV: applications out to a spreadsheet, and a spreadsheet of applications in ----------
+     One row per vehicle, the application's own fields repeated on each of its rows: that is how people list guests in
+     Excel. Excel is the other end of the file, so reading forgives what it does to a CSV that was opened and saved
+     again (dates, lost leading zeros, Big5 instead of UTF-8) and writing guards against cells that would run as formulas. */
+  const csv = (() => {
+    const HEAD = ['申請編號', '狀態', '申請帳號', '申請單位', '申請人', 'Email', '停車校區', '活動日期', '結束日期', '活動名稱', '車號', '姓名', '聯絡電話', '進入時間', '離開時間', '隔日離開', '申請時間', '退回原因'];
+    const NEED = ['申請單位', '申請人', 'Email', '停車校區', '活動日期', '活動名稱', '車號', '姓名', '聯絡電話', '進入時間', '離開時間'];
+    const BOM = '\uFEFF';
+    const guard = (s) => /^[=+\-@\t\r]/.test(s) ? "'" + s : s;                       // applicants type these cells, the reviewer opens them in Excel
+    const clean = (s) => { s = String(s ?? '').trim(); return /^'[=+\-@\t\r]/.test(s) ? s.slice(1).trim() : s; };   // undoes guard()
+
+    // every record of the text, blank ones included, so that a record's index is its spreadsheet row
+    function scan(text) {
+      text = String(text ?? '').replace(/^\uFEFF/, '');
+      const count = { ',': 0, '\t': 0, ';': 0 };
+      let q = false;
+      for (const c of text.replace(/^[\r\n]+/, '')) { if (c === '"') q = !q; else if (!q && (c === '\n' || c === '\r')) break; else if (!q && c in count) count[c]++; }
+      let sep = ',', top = 0;
+      for (const d in count) if (count[d] > top) { top = count[d]; sep = d; }         // Excel in some locales saves with ; or tabs
+      const out = []; let row = [], cell = '', quoted = false;
+      const endRow = () => { row.push(cell); cell = ''; out.push(row); row = []; };
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += '"'; i++; } else quoted = false; }
+        else if (c === '"' && cell === '') quoted = true;
+        else if (c === sep) { row.push(cell); cell = ''; }
+        else if (c === '\r' || c === '\n') { if (c === '\r' && text[i + 1] === '\n') i++; endRow(); }
+        else cell += c;
+      }
+      if (cell !== '' || row.length) endRow();
+      return out;
+    }
+    const blank = (r) => r.every((c) => !String(c).trim());
+    const parse = (text) => scan(text).filter((r) => !blank(r));
+    const stringify = (rows) => rows.map((r) => r.map((c) => { c = String(c ?? ''); return /[,"\r\n]|^\s|\s$/.test(c) ? `"${c.replace(/"/g, '""')}"` : c; }).join(',')).join('\r\n');
+    const decode = (bytes) => {
+      const u = ArrayBuffer.isView(bytes) ? bytes : new Uint8Array(bytes);
+      try { return new TextDecoder('utf-8', { fatal: true }).decode(u); } catch { return new TextDecoder('big5').decode(u); }      // zh-TW Excel saves a plain "CSV" as Big5
+    };
+    const when = (iso) => { const d = new Date(iso); return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+    const rowsOf = (r) => r.guests.map((g) => [r.id, statusOf(r).label, r.user || '', r.unit, r.applicant, r.email, r.campus, r.date, r.dateEnd && r.dateEnd !== r.date ? r.dateEnd : '', r.event,
+      g.plate, g.name, g.phone, g.from, g.to, g.overnight ? '是' : '', when(r.createdAt), r.returned ? r.returned.reason : ''].map((c) => guard(String(c ?? ''))));
+
+    // what Excel makes of a cell on the way through
+    const normDate = (s) => { const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s); const t = m && `${m[1]}-${pad(m[2])}-${pad(m[3])}`; return t && isYmd(t) ? t : s; };
+    const normTime = (s) => { const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s); return m && +m[1] < 24 && +m[2] < 60 ? `${pad(m[1])}:${m[2]}` : s; };
+    const normPhone = (s) => /^[1-9]\d{7,8}$/.test(s) ? '0' + s : s;
+    const normCampus = (s) => s === '博愛' || s === '天母' ? s + '校區' : s;
+    const yes = (s) => /^(是|y|yes|true|1|v|✓)$/i.test(s);
+    const timeBad = (v) => v && !/^\d\d:\d\d$/.test(v) ? '時間格式須為 HH:MM，例如 09:30' : '';
+    const say = (col, msg) => msg.includes(col) ? msg : `${col}：${msg}`;           // the message alone may not say which column it is about
+
+    // the problems of one application, as [row, text]: its own fields on its first row, each vehicle on its own row
+    function problems(a, form, rows, guests) {
+      const out = [], bad = (row, msg) => out.push([row, msg]);
+      for (const [k, col] of [['unit', '申請單位'], ['applicant', '申請人'], ['email', 'Email'], ['campus', '停車校區'], ['event', '活動名稱']]) { const m = V[k](a[k], form); if (m) bad(rows[0], say(col, m)); }
+      const dm = V.date(a.date, form, '');                                            // no 2-working-days rule here: the reviewer's automatic check already flags short notice
+      if (dm) bad(rows[0], dm); else if (!isYmd(a.date)) bad(rows[0], '活動日期須是有效的日期，例如 2026-12-31');
+      if (a.dateEnd) { if (!isYmd(a.dateEnd)) bad(rows[0], '結束日期須是有效的日期，例如 2026-12-31'); else if (isYmd(a.date)) { const m = V.dateEnd(a.dateEnd, form); if (m) bad(rows[0], m); } }
+      guests.forEach((g, i) => {
+        const m = { 車號: VG.plate(g.plate), 姓名: VG.name(g.name), 聯絡電話: VG.phone(g.phone), 進入時間: timeBad(g.from) || VG.from(g.from),
+          離開時間: timeBad(g.to) || VG.to(g.to, timeBad(g.from) ? { ...g, from: '' } : g) };
+        for (const col in m) if (m[col]) bad(rows[i], say(col, m[col]));
+      });
+      return out;
+    }
+
+    return {
+      parse, stringify, decode,
+      /** The applications in `list`, in that order, as one CSV text that opens in Excel with the Chinese intact. */
+      export: (list) => BOM + stringify([HEAD, ...list.flatMap(rowsOf)]),
+      template: () => BOM + stringify([HEAD]),
+      /** Read a CSV text into a plan; nothing is written. See store.importAll for the writing half. */
+      read(text, list = store.all()) {
+        const plan = { fatal: '', ready: [], skipped: [], errors: [], cars: 0, bad: 0 };
+        const recs = scan(text).map((cells, i) => ({ cells, row: i + 1 })).filter((x) => !blank(x.cells));
+        if (!recs.length) { plan.fatal = '檔案是空的。'; return plan; }
+        const col = Object.create(null);
+        recs[0].cells.forEach((h, i) => { h = h.trim(); if (/^email$/i.test(h)) h = 'Email'; if (!(h in col)) col[h] = i; });
+        const missing = NEED.filter((k) => !(k in col));
+        if (missing.length) { plan.fatal = `缺少必要的欄位：${missing.join('、')}。請用「下載範本」的標題列。`; return plan; }
+        if (recs.length < 2) { plan.fatal = '檔案裡只有標題列，沒有申請資料。'; return plan; }
+        const have = new Set(list.map((r) => r.id)), groups = new Map();
+        for (const { cells, row } of recs.slice(1)) {
+          const f = (k) => k in col ? clean(cells[col[k]]) : '';
+          const date = normDate(f('活動日期')), end = normDate(f('結束日期'));
+          const a = { user: f('申請帳號'), unit: f('申請單位'), applicant: f('申請人'), email: f('Email'), campus: normCampus(f('停車校區')), date, dateEnd: end === date ? '' : end, event: f('活動名稱') };
+          const id = f('申請編號'), key = id ? 'id:' + id : 'form:' + JSON.stringify([a.user, a.unit, a.applicant, a.email.toLowerCase(), a.campus, a.date, a.dateEnd, a.event]);
+          if (!groups.has(key)) groups.set(key, { id, a, rows: [], guests: [] });
+          const grp = groups.get(key);
+          grp.rows.push(row);
+          grp.guests.push({ plate: f('車號').toUpperCase(), name: f('姓名'), phone: normPhone(f('聯絡電話')), from: normTime(f('進入時間')), to: normTime(f('離開時間')), overnight: yes(f('隔日離開')) });
+        }
+        for (const { id, a, rows, guests } of groups.values()) {
+          if (id && have.has(id)) { plan.skipped.push({ id, rows }); continue; }
+          const form = { ...blankForm(), ...a, user: a.user || null, guests }, errs = problems(a, form, rows, guests);
+          if (errs.length) { plan.bad++; plan.errors.push(...errs.map(([row, text]) => ({ row, id: id || null, text }))); continue; }
+          plan.ready.push({ id: /^UT-\d{8}-\d{3}$/.test(id) ? id : null, form, rows });
+          plan.cars += guests.length;
+        }
+        plan.errors.sort((x, y) => x.row - y.row);
+        return plan;
+      },
+    };
+  })();
+
   return { esc, pad, ymd, parseYmd, roc, stamp, HOLIDAYS, isWorkday, addWorkdays, filedOn, minDate, leadDays, dateRange, LEAD,
-    normPlate, plateOK, blankGuest, blankForm, CAMPUSES, V, VG, FORM_KEYS, guestOK, formOK, STAGES, ROLES, statusOf, seeds, store, session, profile, ui, KEY };
+    normPlate, plateOK, blankGuest, blankForm, CAMPUSES, V, VG, FORM_KEYS, guestOK, formOK, STAGES, ROLES, statusOf, seeds, store, csv, session, profile, ui, KEY };
 });
