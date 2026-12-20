@@ -78,6 +78,7 @@ try {
   check('login: choose step appears', (await secs()) === 'hero,login,choose');
   check('login: the header shows the account straight away', (await js(`document.querySelector('#navmenu .acct')?.textContent || ''`)).includes('sport-office'));
   check('login: barrier opens', await until(`__poc.barrier === 1`));
+  check('gate: the way out has its own barrier, which stays down', await js(`(() => { const o = document.getElementById('barrier-out'); return !!o && o.querySelectorAll('rect').length === 5 && !o.hasAttribute('transform'); })()`));
   check('login: password not kept in the field', (await js(`document.getElementById('f-password').value`)) === '');
   check('buttons: 進入校園 appears after login', await js(`!document.querySelector('#s-login [data-nav=next]').hidden`));
   await shot('03-login-open.jpg');

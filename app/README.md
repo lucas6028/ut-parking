@@ -28,7 +28,7 @@ npx serve .        # 或 python -m http.server
 - 時間欄位：同樣由 `core.js` 把每個 `<input type="time">` 換成自己的清單，每半小時一個時間，點一下就選好；在欄位上直接打數字（例如 `1315`）可以填任何一分鐘。欄位的 `id`、`HH:MM` 的值和 `input` 事件都不變。離開時間用 `data-from="<進入時間欄位 id>"` 指向進入時間，清單就只列出比它晚的時間，並在旁邊標出停留多久；`data-overnight="<核取方塊 id>"` 指向「隔天才離開」，勾選時清單恢復成一整天。間隔寫在 `timePicker` 的 `STEP`。
 - `assets/site.css`：共用樣式。各頁自己的樣式與程式在 `assets/<頁名>.css|js`。
 - `data/boai-data.js`：博愛校區地圖資料，由 `tools/extract_boai.py` 從 `../campus3d` 產生。
-- 開車申請的終點是公誠樓東南角的停車場入口。地圖資料在那裡只有一個入口點（OpenStreetMap 的 `parking_entrance`，指地下或立體停車場的出入口），沒有停車場的範圍；入口的坡道、擋土牆、雨遮和柵欄都是示意，位置寫在 `assets/apply.js` 的 `GARAGE`。坡道上和車道旁的樹會讓開。
+- 開車申請的終點是公誠樓東南角的停車場入口。地圖資料在那裡只有一個入口點（OpenStreetMap 的 `parking_entrance`，指地下或立體停車場的出入口），沒有停車場的範圍；入口的坡道、擋土牆、雨遮和柵欄都是示意，位置寫在 `assets/apply.js` 的 `GARAGE`。坡道上和車道旁的樹會讓開。大門的進、出兩側各有一支柵欄（`BARRIER`、`BARRIER_OUT`），同樣是示意：轉軸都在中間的分隔島上，各自橫跨到路緣，把該側的路面整個擋住（約 9.5 公尺與 9.3 公尺，比一般柵欄機長）；出校那支不會升起，因為頁面裡沒有車離開。
 - 地圖角落的三個按鈕：車色（按下去才展開六個顏色，選過的顏色記在瀏覽器裡）、夜間、音效。圖示取自 Tabler Icons（MIT 授權），直接寫在 `assets/apply.js`。
 - `assets/fonts/noto-serif-tc-700.woff2`：標題用的思源宋體（Noto Serif TC，SIL OFL 授權），只含本站文字用到的字。標題加了新字之後要用 `tools/make_font.py` 重新產生，否則新字會退回系統字體。
 - `assets/img/utaipei-emblem.png`：臺北市立大學校徽，取自學校網站，版權屬學校所有；這裡只作為課程作品使用。

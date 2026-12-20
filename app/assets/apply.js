@@ -47,7 +47,8 @@ const STN = { hero: lenAt('apply', [62, -112.6]), login: lenAt('apply', [-17.1, 
 const FORK_LEN = lenAt('apply', [-16.2, -56]);   // both routes are identical up to here (just before the junction corner)
 let barrierEl, carEl;
 const TREES = [];                             // [x, y, crown radius] in metres, shared by the map and the first-person view
-const BARRIER = W([-14.6, -90.6]);               // barrier position is illustrative; OSM does not map it
+const BARRIER = W([-21.2, -90.6]);               // barrier position is illustrative; OSM does not map it. Pivot on the island; the arm closes the whole 8.4 m of road up to the east kerb
+const BARRIER_OUT = W([-22.75, -90.6]);          // main gate, way out: pivot on the same island, the arm closes the 8.2 m of road on its other side (also illustrative)
 const BARRIER2 = W([111.2, -56.4]);              // second barrier, level with the mapped parking entrance (also illustrative)
 let barrier2El;
 // Car park entrance where the application route ends, in metres. OSM maps only a point here (amenity=parking_entrance:
@@ -388,12 +389,17 @@ const GARAGE = { x0: 106.5, x1: 110.5, top: -55.2, mouth: -47, end: -43, h: 3.6,
   // P at every mapped car park entrance; the one this route ends at carries it on its canopy, clear of the car and the barrier
   B.points.filter((p) => p.k === 'parking_entrance').forEach((p) => { const here = laneGap(...p.p) < 1, [x, y] = W(here ? [(GARAGE.x0 + GARAGE.x1) / 2, (GARAGE.mouth + GARAGE.end) / 2 + canopyTop] : p.p); S('circle', { cx: x, cy: y, r: 20, fill: '#1f5fa8', stroke: '#fff', 'stroke-width': 3, ...(here ? { id: 'garage-p' } : {}) }, signs); S('text', { x, y: y + 9, 'text-anchor': 'middle', 'font-size': 26, fill: '#fff' }, signs).textContent = 'P'; });
 
-  // barrier across the in-lane (pivot on the east side); drawn closed, rotated open by draw()
+  // barrier across the way in, island to kerb (pivot on the island, so that the open arm lies along it and not across the side road); drawn closed, rotated open by draw()
   barrierEl = g(signs);
   const [bx, by] = BARRIER;
-  rect(barrierEl, bx - 80, by - 4, 82, 8, '#fff', 4, { stroke: '#b3261e', 'stroke-width': 2 });
-  for (let i = 0; i < 3; i++) rect(barrierEl, bx - 72 + i * 26, by - 4, 12, 8, '#d93a2b');
+  rect(barrierEl, bx - 2, by - 4, 116, 8, '#fff', 4, { stroke: '#b3261e', 'stroke-width': 2 });
+  for (let i = 0; i < 4; i++) rect(barrierEl, bx + 94 - i * 28, by - 4, 12, 8, '#d93a2b');
   S('circle', { cx: bx, cy: by, r: 8, fill: '#3b4046' }, signs);
+  // barrier across the way out, island to kerb; nobody leaves in this story, so it stays down
+  { const [ox, oy] = BARRIER_OUT, out = S('g', { id: 'barrier-out' }, signs);
+    rect(out, ox - 111, oy - 4, 113, 8, '#fff', 4, { stroke: '#b3261e', 'stroke-width': 2 });
+    for (let i = 0; i < 4; i++) rect(out, ox - 103 + i * 27, oy - 4, 12, 8, '#d93a2b');
+    S('circle', { cx: ox, cy: oy, r: 8, fill: '#3b4046' }, out); }
   barrier2El = g(signs);
   { const [qx, qy] = BARRIER2;
     rect(barrier2El, qx - 66, qy - 4, 68, 8, '#fff', 4, { stroke: '#b3261e', 'stroke-width': 2 });
@@ -825,7 +831,7 @@ function draw() {
   let turn = 0; const back = hd(L - 7 * U, L - 5 * U); for (let d = -2; d <= 14 && !turn; d += 2) { const dh = wrap(hd(L + d * U, L + (d + 3) * U) - back); if (Math.abs(dh) > 30) turn = dh; }
   const c = heroCar.el.classList; c.toggle('left', turn < 0); c.toggle('right', turn > 0);
   c.toggle('braking', carMotion.brake); c.toggle('reversing', carMotion.reverse);
-  barrierEl.setAttribute('transform', `rotate(${(barrier * 86).toFixed(2)} ${BARRIER[0]} ${BARRIER[1]})`);
+  barrierEl.setAttribute('transform', `rotate(${(barrier * -80).toFixed(2)} ${BARRIER[0]} ${BARRIER[1]})`);
   barrier2El.setAttribute('transform', `rotate(${(barrier2 * 86).toFixed(2)} ${BARRIER2[0]} ${BARRIER2[1]})`);
   const v = view;
   world.setAttribute('transform', `translate(${(v.fx - p.x * v.s).toFixed(2)} ${(v.fy - p.y * v.s).toFixed(2)}) scale(${v.s.toFixed(4)})`);
