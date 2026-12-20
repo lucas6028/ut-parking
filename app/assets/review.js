@@ -636,34 +636,74 @@ outbox.addEventListener('click', (e) => {
 });
 
 /* ---------- search: every application, whatever desk it is on ---------- */
-const FILTERS = [['', '全部'], ['head', '待主管核章'], ['office', '待事務組建檔'], ['returned', '已退回'], ['done', '已核准'], ['withdrawn', '已撤回']];
+const FILTERS = [['', '所有狀態'], ['head', '待主管核章'], ['office', '待事務組建檔'], ['returned', '已退回'], ['done', '已核准'], ['withdrawn', '已撤回']];
+const TONE = { head: 'wait', office: 'wait', returned: 'bad', done: 'ok', withdrawn: 'muted' };      // the dot beside each status in the filter, in the colour of its tag
+const STATUS = Object.fromEntries(FILTERS);      // the short names the filter uses also label the rows; the full wording (statusOf) is for the applicant's pages and the CSV
 const want = { q: '', date: '', status: '' };
+// Line icons for this window (Lucide, ISC licence); the ones on its fixed buttons are written out in review.html.
+const ICONS = {
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', tick: '<path d="M20 6 9 17l-5-5"/>', go: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>', skip: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>', bad: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+  sheet: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h8"/>',
+  none: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+};
+const ic = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+// Status and date wait behind the 篩選 button; what is set shows beside the count, each with its own way off.
+const fpop = $('#find-filters'), fbtn = $('#btn-filter');
+// The panel shows the status that is chosen; the others are a list that drops from it only when asked for.
+const sbtn = $('#btn-status'), slist = $('#find-status');
+function setStatus(on, focus = true) {
+  slist.hidden = !on; sbtn.setAttribute('aria-expanded', String(on));
+  if (focus) (on ? slist.querySelector('[aria-pressed=true]') || slist.querySelector('button') : sbtn).focus({ preventScroll: true });
+}
+function setFilters(on, focus = true) {
+  fpop.hidden = !on; fbtn.setAttribute('aria-expanded', String(on)); setStatus(false, false);
+  if (focus) (on ? sbtn : fbtn).focus({ preventScroll: true });
+}
 let listed = [];                                // what the list shows right now, which is exactly what the export writes
 function renderFind() {
   const found = store.search({ q: want.q, date: want.date }), list = want.status ? found.filter((r) => UTP.statusOf(r).key === want.status) : found;      // the counts on the buttons follow the words and the date
-  for (const b of finder.querySelectorAll('[data-status]')) {
-    const k = b.dataset.status; b.setAttribute('aria-pressed', String(k === want.status));
-    b.querySelector('i').textContent = k ? found.filter((r) => UTP.statusOf(r).key === k).length : found.length;
+  for (const b of finder.querySelectorAll('[data-status]')) {      // each status says how many it holds; one that holds none is dimmed
+    const k = b.dataset.status, n = k ? found.filter((r) => UTP.statusOf(r).key === k).length : found.length;
+    b.setAttribute('aria-pressed', String(k === want.status)); b.classList.toggle('none', !n);
+    b.querySelector('i').textContent = n;
   }
+  sbtn.innerHTML = `<span class="dot ${TONE[want.status] || ''}"></span><span>${STATUS[want.status]}</span>`;
+  const set = [want.status && ['status', FILTERS.find(([k]) => k === want.status)[1]], want.date && ['date', want.date]].filter(Boolean);
+  $('#filter-n').textContent = set.length; $('#filter-n').hidden = !set.length; fbtn.classList.toggle('on', !!set.length);
+  $('#find-active').innerHTML = set.map(([k, t]) => `<button type="button" class="fchip" data-drop="${k}" aria-label="移除條件：${esc(t)}">${esc(t)}${ic('x')}</button>`).join('');
   listed = list;
   $('#find-count').textContent = list.length ? `找到 ${list.length} 件` : '沒有符合條件的申請';
-  $('#btn-export').textContent = `匯出 CSV（${list.length} 件）`; $('#btn-export').disabled = !list.length;
-  $('#btn-find-clear').disabled = !want.q && !want.date && !want.status;
-  findlist.innerHTML = list.map((r) => {
-    const mine = queue().some((x) => x.id === r.id);
-    return `<article class="rec"><h3><span class="plate">${esc(r.id)}</span>${UTP.ui.tag(r)}${r.demo ? '<span class="tag muted">示範資料</span>' : ''}${r.imported ? '<span class="tag muted">CSV 匯入</span>' : ''}</h3>
-      <p class="meta">${esc(r.unit)}　${esc(r.applicant)}　${esc(r.campus)}<br>${esc(UTP.dateRange(r))}　${esc(r.event)}<br>車號：${r.guests.map((g) => `<span class="plate">${esc(g.plate)}</span> ${esc(g.from)}–${esc(g.to)}${g.overnight ? '（隔日）' : ''}`).join('、')}</p>
-      ${r.returned ? `<p class="note bad">退回原因（${(ROLES[r.returned.role] || {}).short || ''}）：${esc(r.returned.reason)}</p>` : ''}
-      ${recordOf(r)}
-      ${mine ? `<button class="btn small" type="button" data-take="${esc(r.id)}">拿起來審核</button>` : ''}</article>`; }).join('');
+  $('#btn-export span').textContent = `匯出 CSV（${list.length} 件）`; $('#btn-export').disabled = !list.length;
+  $('#btn-find-clear').hidden = !want.q && !want.date && !want.status;
+  // A table row per application: what tells it apart from the others is in the columns, the rest opens under it. Rows
+  // the reviewer has opened stay open when the list is drawn again (typing, or a change from another tab).
+  const open = new Set([...findlist.querySelectorAll('details[open]')].map((d) => d.dataset.id));
+  findlist.innerHTML = list.length ? list.map((r) => {
+    const mine = queue().some((x) => x.id === r.id), plates = r.guests.map((g) => g.plate).join('、'), st = UTP.statusOf(r);
+    return `<article class="rec"><details data-id="${esc(r.id)}"${open.has(r.id) ? ' open' : ''}>
+      <summary><i class="chev"></i><h3><span class="plate">${esc(r.id)}</span></h3>
+        <span class="st"><span class="tag ${st.tone}" title="${st.label}">${STATUS[st.key]}</span></span>
+        <span class="when">${esc(UTP.dateRange(r))}</span>
+        <span class="what"><b>${esc(r.unit)}</b><small>${esc(r.event)}</small></span>
+        <span class="plates plate" title="${esc(plates)}">${esc(plates)}</span></summary>
+      <div class="more">
+        <p class="meta">申請人：${esc(r.applicant)}　${esc(r.campus)}　${r.guests.length} 輛車${r.demo ? '<span class="tag muted">示範資料</span>' : ''}${r.imported ? '<span class="tag muted">CSV 匯入</span>' : ''}</p>
+        <ul class="carlist">${r.guests.map((g) => `<li><span class="plate">${esc(g.plate)}</span>${esc(g.from)}–${esc(g.to)}${g.overnight ? '（隔日）' : ''}</li>`).join('')}</ul>
+        ${r.returned ? `<p class="note bad">退回原因（${(ROLES[r.returned.role] || {}).short || ''}）：${esc(r.returned.reason)}</p>` : ''}
+        ${UTP.ui.log(r)}
+      </div></details>
+      ${mine ? `<button class="btn small" type="button" data-take="${esc(r.id)}">拿起來審核${ic('go')}</button>` : ''}</article>`; }).join('')
+    : `<p class="empty">${ic('none')}換個關鍵字，或調整篩選條件。</p>`;
 }
 function openFind() {
   if (busy || current || !outbox.hidden || !finder.hidden) return;
-  $('#find-status').innerHTML = FILTERS.map(([k, name]) => `<button type="button" data-status="${k}" aria-pressed="false">${name} <i></i></button>`).join('');
+  $('#find-status').innerHTML = FILTERS.map(([k, name]) => `<button type="button" data-status="${k}" aria-pressed="false"><span class="dot ${TONE[k] || ''}"></span><span>${name}</span><i></i>${ic('tick')}</button>`).join('');
   $('#find-q').value = want.q; $('#find-date').value = want.date;
-  renderFind(); finder.hidden = false; finder.scrollTop = 0; lockDesk(true); $('#find-q').focus({ preventScroll: true });
+  findlist.textContent = ''; setFilters(false, false);      // rows opened last time start closed, and so does the filter
+  renderFind(); finder.hidden = false; finder.scrollTop = 0; $('#findbody').scrollTop = 0; lockDesk(true); $('#find-q').focus({ preventScroll: true });
 }
-function closeFind() { if (finder.hidden) return; finder.hidden = true; plan = null; findio.textContent = ''; lockDesk(false); refresh(); dyn.pc.el.focus({ preventScroll: true }); }
+function closeFind() { if (finder.hidden) return; finder.hidden = true; plan = null; showIO(''); setFilters(false, false); lockDesk(false); refresh(); dyn.pc.el.focus({ preventScroll: true }); }
 
 /* ---------- CSV in and out ----------
    Export writes exactly the applications the list shows. Import is two steps, because nothing on this site can delete an
@@ -678,19 +718,27 @@ function download(name, text) {                 // a temporary link, so it also 
 }
 function save(name, text) { window.__rev.lastExport = { name, text }; download(name, text); }
 const cars = (list) => list.reduce((n, r) => n + r.guests.length, 0);
-function ioFail(name, why) { plan = null; findio.innerHTML = `<p class="note bad">${esc(name)}：${esc(why)}</p><div class="acts"><button class="btn ghost small" id="btn-import-cancel" type="button">關閉</button></div>`; }
+// What #find-io says. A file being looked at (taking) has the window to itself: the conditions, the list and the foot
+// step aside until it is imported or cancelled. The line that says an import is done only sits above the list.
+function showIO(html, taking = false) {
+  findio.innerHTML = html; finder.classList.toggle('importing', taking);
+  $('#find-title').textContent = taking ? '匯入 CSV' : '查詢申請';
+  if (taking) { setFilters(false, false); findio.querySelector('button')?.focus({ preventScroll: true }); }
+}
+function ioFail(name, why) { plan = null; showIO(`<p class="note bad">${ic('bad')}${esc(name)}：${esc(why)}</p><div class="acts"><button class="btn ghost small" id="btn-import-cancel" type="button">關閉</button></div>`, true); }
 function ioPreview(name) {
-  const p = plan, parts = [`可匯入 ${p.ready.length} 件（${p.cars} 輛車）`];
-  if (p.skipped.length) parts.push(`${p.skipped.length} 件的編號已存在，會略過`);
-  if (p.bad) parts.push(`${p.bad} 件有問題，不會匯入`);
+  const p = plan, parts = [['ok', `可匯入 ${p.ready.length} 件（${p.cars} 輛車）`]];
+  if (p.skipped.length) parts.push(['skip', `${p.skipped.length} 件的編號已存在，會略過`]);
+  if (p.bad) parts.push(['bad', `${p.bad} 件有問題，不會匯入`]);
   const MAX = 8, more = p.errors.length - MAX;
-  findio.innerHTML = `<p class="meta">${esc(name)}</p><p><strong>${parts.join('；')}</strong></p>
-    ${p.errors.length ? `<ul>${p.errors.slice(0, MAX).map((x) => `<li>第 ${x.row} 列：${esc(x.text)}</li>`).join('')}${more > 0 ? `<li>還有 ${more} 項</li>` : ''}</ul>` : ''}
+  showIO(`<p class="meta file">${ic('sheet')}${esc(name)}</p>
+    <ul class="iosum">${parts.map(([k, t]) => `<li class="${k}">${ic(k)}${t}</li>`).join('')}</ul>
+    ${p.errors.length ? `<ul class="ioerr">${p.errors.slice(0, MAX).map((x) => `<li>第 ${x.row} 列：${esc(x.text)}</li>`).join('')}${more > 0 ? `<li>還有 ${more} 項</li>` : ''}</ul>` : ''}
     <p class="fine">匯入的申請從「等待單位主管核章」開始，之後照一般流程簽核；已有的申請不會被改動。</p>
-    <div class="acts">${p.ready.length ? `<button class="btn small" id="btn-import-go" type="button">匯入 ${p.ready.length} 件</button>` : ''}<button class="btn ghost small" id="btn-import-cancel" type="button">取消</button></div>`;
+    <div class="acts">${p.ready.length ? `<button class="btn small" id="btn-import-go" type="button">匯入 ${p.ready.length} 件</button>` : ''}<button class="btn ghost small" id="btn-import-cancel" type="button">取消</button></div>`, true);
 }
 async function readFile(file) {
-  plan = null; findio.textContent = '';
+  plan = null; showIO('');
   if (file.size > 1048576) return ioFail(file.name, '檔案超過 1 MB，無法匯入。');
   let p; try { p = UTP.csv.read(UTP.csv.decode(await file.arrayBuffer())); } catch { return ioFail(file.name, '無法讀取這個檔案。'); }
   if (finder.hidden) return;                    // closed while the file was being read
@@ -699,20 +747,25 @@ async function readFile(file) {
 }
 findfile.addEventListener('change', () => { const file = findfile.files[0]; findfile.value = ''; if (file) readFile(file); });
 finder.addEventListener('input', (e) => { if (e.target.id === 'find-q') want.q = e.target.value; else if (e.target.id === 'find-date') want.date = e.target.value; else return; renderFind(); });
+finder.addEventListener('pointerdown', (e) => { if (!slist.hidden && !e.target.closest('.statbox')) setStatus(false, false); if (!fpop.hidden && !e.target.closest('.filterbox')) setFilters(false, false); });      // a press anywhere else in the window puts the filter away
 finder.addEventListener('click', (e) => {
   if (e.target === finder) return closeFind();
   const b = e.target.closest('button'); if (!b) return;
-  if ('status' in b.dataset) { want.status = b.dataset.status; renderFind(); }
+  if ('status' in b.dataset) { want.status = b.dataset.status; renderFind(); setStatus(false); }
+  else if (b.id === 'btn-status') setStatus(slist.hidden);
+  else if (b.id === 'btn-filter') setFilters(fpop.hidden);
+  else if (b.id === 'btn-filter-reset') { want.date = want.status = ''; $('#find-date').value = ''; renderFind(); }
+  else if (b.dataset.drop) { want[b.dataset.drop] = ''; if (b.dataset.drop === 'date') $('#find-date').value = ''; renderFind(); fbtn.focus({ preventScroll: true }); }
   else if (b.id === 'btn-find-clear') { want.q = want.date = want.status = ''; $('#find-q').value = $('#find-date').value = ''; renderFind(); $('#find-q').focus(); }
   else if (b.id === 'btn-find-close') closeFind();
   else if (b.id === 'btn-export') save(`臨時停車申請_${stampDay()}.csv`, UTP.csv.export(listed));
   else if (b.id === 'btn-template') save('臨時停車申請_匯入範本.csv', UTP.csv.template());
   else if (b.id === 'btn-import') findfile.click();
-  else if (b.id === 'btn-import-cancel') { plan = null; findio.textContent = ''; }
+  else if (b.id === 'btn-import-cancel') { plan = null; showIO(''); $('#btn-import').focus({ preventScroll: true }); }
   else if (b.id === 'btn-import-go') {
     const made = plan ? store.importAll(plan.ready) : [];
-    plan = null; findio.innerHTML = `<p class="okline">已匯入 ${made.length} 件（${cars(made)} 輛車），已放在單位主管的待審桌上。</p>`;
-    renderFind();
+    plan = null; showIO(`<p class="okline">${ic('ok')}已匯入 ${made.length} 件（${cars(made)} 輛車），已放在單位主管的待審桌上。</p>`);
+    renderFind(); $('#findbody').scrollTop = 0; $('#find-q').focus({ preventScroll: true });
   }
   else if (b.dataset.take) { const id = b.dataset.take; closeFind(); openSheet(queue().find((r) => r.id === id)); }
 });
@@ -721,7 +774,7 @@ finder.addEventListener('click', (e) => {
 intro.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'btn-open') openTop(); else if (b.id === 'btn-switch') { setRole(rstate.role === 'office' ? 'head' : 'office'); ($('#btn-open') || $('#btn-switch'))?.focus(); } });
 $('#topbar').addEventListener('click', (e) => { const b = e.target.closest('[data-role]'); if (b) setRole(b.dataset.role); });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (current) close('back'); else if (!finder.hidden) closeFind(); else closeOut(); }
+  if (e.key === 'Escape') { if (current) close('back'); else if (!finder.hidden) { if (fpop.hidden) closeFind(); else if (!e.defaultPrevented) { if (slist.hidden) setFilters(false); else setStatus(false); } } else closeOut(); }
   else if (e.key === 'Enter' && !current && outbox.hidden && finder.hidden && (document.activeElement === document.body || !document.activeElement)) openTop();
 });
 addEventListener('resize', fit);
