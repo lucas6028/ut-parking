@@ -7,6 +7,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mobileMQ = matchMedia('(max-width: 820px)');
+const touchMQ = matchMedia('(hover: none) and (pointer: coarse)');   // used by touch: a focused field brings up the on-screen keyboard
 
 /* ---------- world geometry: real 博愛 campus layout from OpenStreetMap ----------
    Source data is in metres (x east, y north). World units = metres × U, with y flipped so north is up on screen. */
@@ -495,9 +496,9 @@ const SECTIONS = {
   hero: { len: STN.hero, name: '起點', html: () => `
     <p class="eyebrow">課程作品 · 非學校官方系統</p>
     <h1>把車開進校園，<br>順路把申請填完。</h1>
-    <p>整個流程只有一頁：按「下一步」或往下捲動前進，停下來的地方打字填寫。今天送出，最早趕得上 <strong id="earliest">${(() => { const d = UTP.parseYmd(MIN_DATE); return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${'日一二三四五六'[d.getDay()]}）`; })()}</strong>的活動；先備好每輛車的車號、貴賓姓名電話與進出時間。</p>
-    <div class="start"><button class="btn small" type="button" data-nav="start">開始 →</button><span class="cue"><i></i>或往下捲動</span></div>
-    <p class="alt">常常申請、趕時間，或不方便捲動？<a href="form.html">改用快速表單</a></p>` },
+    <p>整個流程只有一頁：按「下一步」<span class="scroll-only">或往下捲動</span>前進，停下來的地方打字填寫。今天送出，最早趕得上 <strong id="earliest">${(() => { const d = UTP.parseYmd(MIN_DATE); return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${'日一二三四五六'[d.getDay()]}）`; })()}</strong>的活動；先備好每輛車的車號、貴賓姓名電話與進出時間。</p>
+    <div class="start"><button class="btn small" type="button" data-nav="start">開始 →</button><span class="cue scroll-only"><i></i>或往下捲動</span></div>
+    <p class="alt">常常申請<span class="scroll-only">、趕時間，或不方便捲動</span><span class="steps-only">或趕時間</span>？<a href="form.html">改用快速表單</a></p>` },
 
   login: { len: STN.login, name: '登入', blocked: '登入後柵欄才會升起', html: () => state.user ? `
     <p class="eyebrow">01 · 博愛校區大門</p>
@@ -507,8 +508,8 @@ const SECTIONS = {
     <p class="eyebrow">01 · 博愛校區大門</p>
     <h2>先登入，柵欄才會升起</h2>
     <p class="note warn">展示用登入：任何帳號密碼皆可通過，資料不會送出。請勿輸入真實密碼。</p>
-    <label class="field"><span class="lab">帳號</span><input id="f-account" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="單位帳號或員工編號"><span class="err"></span></label>
-    <label class="field"><span class="lab">密碼</span><input id="f-password" type="password" autocomplete="off" placeholder="輸入後按 Enter"><span class="err"></span></label>
+    <label class="field"><span class="lab">帳號</span><input id="f-account" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="單位帳號或員工編號"><span class="err"></span></label>
+    <label class="field"><span class="lab">密碼</span><input id="f-password" type="password" autocomplete="off" enterkeyhint="go" placeholder="輸入後按 Enter"><span class="err"></span></label>
     <button class="btn" id="btn-login" type="button">登入</button>
     <p class="okline" id="login-ok" hidden></p>` },
 
@@ -568,12 +569,12 @@ const SECTIONS = {
     <p class="eyebrow">03 · 行政大樓前</p>
     <h2>查詢申請進度</h2>
     <p class="note">只會列出目前登入的帳號在這個瀏覽器送出的申請，以及示範資料。完整清單在<a href="status.html">我的申請</a>。</p>
-    <label class="field"><span class="lab">申請編號或車號</span><input id="f-q" type="search" autocomplete="off" spellcheck="false" placeholder="例：UT-DEMO-101 或 ABC-1234" value="${esc(state.query)}"></label>
+    <label class="field"><span class="lab">申請編號或車號</span><input id="f-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="例：UT-DEMO-101 或 ABC-1234" value="${esc(state.query)}"></label>
     <div id="results" aria-live="polite"></div>` },
 };
 
 function field(key, label, a) {
-  const attrs = Object.entries({ type: 'text', ...a }).map(([k, v]) => `${k}="${esc(v)}"`).join(' ');
+  const attrs = Object.entries({ type: 'text', enterkeyhint: 'next', ...a }).map(([k, v]) => `${k}="${esc(v)}"`).join(' ');
   return `<label class="field"><span class="lab">${label}</span><input id="f-${key}" data-key="${key}" ${attrs} value="${esc(state.form[key])}"><span class="err"></span></label>`;
 }
 const secEl = (id) => document.getElementById('s-' + id);
@@ -614,6 +615,22 @@ function ensure(id) {
   return sec;
 }
 function truncateAfter(id) { const s = secEl(id); while (s && s.nextElementSibling) s.nextElementSibling.remove(); layout(); }
+// On a phone (the same breakpoint as the phone styles) nothing drives by scrolling: one step is in view at a time, as a
+// sheet under the map strip, and the buttons move between steps. stepId is the step in view; in scroll mode it follows the
+// scroll (updateHud), so that turning a phone or resizing a window lands on the same step in the other mode.
+let stepId = 'hero', drive = null;            // drive: the car's run to stepId's stop { from, t0, ms }, see targetLen()
+const stepMode = () => mobileMQ.matches;
+function placeSteps() {
+  const on = stepMode();
+  if (on && !secEl(stepId)) stepId = flow.lastElementChild?.dataset.id || 'hero';
+  let passed = false;
+  for (const sec of flow.children) {            // the sheets before the step in view wait off-screen to the left, the ones after it to the right
+    const here = sec.dataset.id === stepId;
+    if (on) sec.dataset.pos = here ? 'cur' : passed ? 'after' : 'before'; else delete sec.dataset.pos;
+    sec.inert = on && !here;
+    if (here) passed = true;
+  }
+}
 let glide = null;
 function glideTo(top, ms) {
   if (reduceMotion) { glide = null; scrollTo(0, top); pendingY = null; return; }
@@ -632,21 +649,34 @@ function goTo(id, focus = true) {
   const card = sec.firstElementChild;
   layout();
   const k = knots.find((x) => x.id === id);
-  pendingY = Math.min((k.y0 + k.y1) / 2, document.documentElement.scrollHeight - innerHeight);
   // drive there at a steady pace (about 14 m/s, 1.2–3.2 s) instead of the browser's fixed quick scroll, which made longer legs look rushed
-  glideTo(pendingY, Math.max(1200, Math.min(3200, Math.abs(k.len - cur) / U / 14 * 1000)));
-  if (focus) card.querySelector('input:not([type=radio]):not([type=checkbox]):not(:disabled), input[type=radio]:checked, input[type=radio]')?.focus({ preventScroll: true });
+  const ms = Math.max(1200, Math.min(3200, Math.abs(k.len - cur) / U / 14 * 1000));
+  if (stepMode()) {                              // phone: this step's sheet slides in while the car drives to its stop in the strip above
+    if (id !== stepId) {
+      const old = secEl(stepId), onward = !old || !!(old.compareDocumentPosition(sec) & Node.DOCUMENT_POSITION_FOLLOWING);
+      drive = reduceMotion ? null : { from: cur, t0: performance.now(), ms }; stepId = id; placeSteps(); showColours(false);
+      if (onward) sec.scrollTop = 0;               // a step ahead opens at its top; going back, a sheet is where it was left
+    }
+    kick(); updateHud();
+  } else {
+    pendingY = Math.min((k.y0 + k.y1) / 2, document.documentElement.scrollHeight - innerHeight);
+    glideTo(pendingY, ms);
+  }
+  // With a keyboard, typing can start on arrival. On a touch screen a focused field would bring the on-screen keyboard up
+  // over the card and the drive, so there the field in use is let go and the next one waits to be tapped.
+  if (touchMQ.matches) { if (document.activeElement?.matches?.('input, textarea')) document.activeElement.blur(); }
+  else if (focus) card.querySelector('input:not([type=radio]):not([type=checkbox]):not(:disabled), input[type=radio]:checked, input[type=radio]')?.focus({ preventScroll: true });
 }
 
 /* ---------- renderers for the dynamic bits ---------- */
 function renderGuests() {
   const box = $('#guest-list'); if (!box) return;
   const many = state.form.guests.length > 1, dis = state.submitted ? 'disabled' : '';
-  const gi = (i, k, label, a) => { const attrs = Object.entries({ type: 'text', ...a }).map(([x, v]) => `${x}="${esc(v)}"`).join(' '); return `<label class="field"><span class="lab">${label}</span><input id="g-${i}-${k}" data-g="${i}.${k}" ${attrs} ${dis} value="${esc(state.form.guests[i][k])}"><span class="err"></span></label>`; };
+  const gi = (i, k, label, a) => { const attrs = Object.entries({ type: 'text', enterkeyhint: 'next', ...a }).map(([x, v]) => `${x}="${esc(v)}"`).join(' '); return `<label class="field"><span class="lab">${label}</span><input id="g-${i}-${k}" data-g="${i}.${k}" ${attrs} ${dis} value="${esc(state.form.guests[i][k])}"><span class="err"></span></label>`; };
   box.innerHTML = state.form.guests.map((g, i) => `
     <div class="guest"><header><span>第 ${i + 1} 輛</span>${many && !state.submitted ? `<button class="linkbtn danger" type="button" data-remove="${i}">移除</button>` : ''}</header>
       ${gi(i, 'plate', '車號', { class: 'plate', placeholder: 'ABC-1234', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: 9 })}
-      <div class="row2">${gi(i, 'name', '姓名', { autocomplete: 'off' })}${gi(i, 'phone', '聯絡電話', { type: 'tel', inputmode: 'tel', placeholder: '0912345678', autocomplete: 'off' })}</div>
+      <div class="row2 np">${gi(i, 'name', '姓名', { autocomplete: 'off' })}${gi(i, 'phone', '聯絡電話', { type: 'tel', inputmode: 'tel', placeholder: '0912345678', autocomplete: 'off' })}</div>
       <div class="row2">${gi(i, 'from', '進入時間', { type: 'time' })}${gi(i, 'to', '離開時間', { type: 'time', 'data-from': `g-${i}-from`, 'data-overnight': `g-${i}-overnight` })}</div>
       <label class="agree small"><input type="checkbox" id="g-${i}-overnight" data-g="${i}.overnight" ${g.overnight ? 'checked' : ''} ${dis}><span>隔天才離開（跨日停放）</span></label>
     </div>`).join('');
@@ -660,7 +690,7 @@ function renderSummary() {
       <dt>申請單位</dt><dd>${esc(f.unit)}</dd><dt>申請人</dt><dd>${esc(f.applicant)}（${esc(f.email)}）</dd>
       <dt>停車校區</dt><dd>${esc(f.campus)}</dd><dt>活動</dt><dd>${dateRange(f)}　${esc(f.event)}</dd></dl>
     <ul class="cars">${f.guests.map((g) => `<li><span class="plate">${esc(g.plate)}</span><span>${esc(g.name)}</span><span>${esc(g.from)}–${esc(g.to)}${g.overnight ? '（隔日）' : ''}</span></li>`).join('')}</ul>
-    ${allOK() ? '' : '<p class="note warn">前面還有欄位沒填完或格式不符，請往上捲動修正。</p>'}`;
+    ${allOK() ? '' : '<p class="note warn">前面還有欄位沒填完或格式不符，請<span class="scroll-only">往上捲動</span><span class="steps-only">回到前面的步驟</span>修正。</p>'}`;
   const btn = $('#btn-submit'); if (btn) btn.disabled = !(allOK() && f.agree) || !!state.submitted;
   layout();
 }
@@ -695,7 +725,7 @@ function login() {
   profile.fill(state.form, state.user);
   ui.header('apply.html');                     // the account now shows in the header
   a.disabled = p.disabled = true; $('#btn-login').disabled = true; $('#btn-login').textContent = '已登入';
-  const ok = $('#login-ok'); ok.hidden = false; ok.textContent = `歡迎，${state.user}。柵欄已升起，繼續往下捲動進入校園。`;
+  const ok = $('#login-ok'); ok.hidden = false; ok.innerHTML = `歡迎，${esc(state.user)}。柵欄已升起，<span class="scroll-only">繼續往下捲動進入校園。</span><span class="steps-only">按「進入校園」繼續。</span>`;
   ensure('choose'); kick(); beep([880]);
   const nx = secEl('login').querySelector('[data-nav=next]'); nx.hidden = false; nx.focus({ preventScroll: true });
 }
@@ -786,23 +816,38 @@ addEventListener('keydown', (e) => {
 /* ---------- scroll → distance along the route ---------- */
 let knots = [], cur = STN.hero, barrier = 0, barrier2 = 0, raf = 0, view = { s: 1, fx: 0, fy: 0 };
 const lenOf = (id) => typeof SECTIONS[id].len === 'function' ? SECTIONS[id].len() : SECTIONS[id].len;
+// Everything is laid out by 100vh rather than innerHeight. On a desktop the two are equal. In a phone browser 100vh holds
+// still while innerHeight changes every time the address bar slides away or back, which would rescale the map mid-scroll.
+const vhProbe = document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;top:0;left:0;width:0;height:100vh;visibility:hidden;pointer-events:none' }));
+let wasSteps = stepMode();
 function layout() {
-  const vh = innerHeight, vw = innerWidth, m = mobileMQ.matches, d = vh * 0.12;
+  // a phone turned on its side, a window dragged across the breakpoint: the same step, the other way of moving
+  const flipped = wasSteps !== stepMode(); wasSteps = stepMode();
+  if (flipped) { drive = glide = pendingY = null; setKeyboard(0); }
+  placeSteps();
+  const vh = vhProbe.offsetHeight || innerHeight, vw = innerWidth, m = mobileMQ.matches, d = vh * 0.12;
   view = m ? { s: vh / 1430, fx: vw / 2, fy: vh * 0.2 } : { s: vh / 1050, fx: Math.max(160, (vw - 440 - vw * 0.07) / 2), fy: vh * 0.58 };
-  $('#scalebar .bar').style.width = (20 * U * view.s).toFixed(1) + 'px';
+  { const metres = m ? 10 : 20;               // on a phone the map is smaller and the bar shares a row with the map buttons
+    $('#scalebar .bar').style.width = (metres * U * view.s).toFixed(1) + 'px'; $('#scalebar .len').textContent = metres + ' m'; }
   knots = [];
   // the page ends exactly where the last card sits at its resting position, so "end of page" = "car stopped at this station"
   const lastCard = flow.lastElementChild?.firstElementChild;
-  if (lastCard) { const h = lastCard.offsetHeight, padB = Math.max(24, Math.round(m ? vh * 0.66 - h : vh / 2 - h / 2)) + 'px'; if (flow.style.paddingBottom !== padB) flow.style.paddingBottom = padB; }
+  if (lastCard) { const h = lastCard.offsetHeight, padB = m ? '' : Math.max(24, Math.round(vh / 2 - h / 2)) + 'px'; if (flow.style.paddingBottom !== padB) flow.style.paddingBottom = padB; }   // (a phone's page does not scroll)
   for (const sec of flow.children) {
     // offsetTop/offsetHeight ignore the card's entrance transform, so a card that is still sliding in measures the same
     const id = sec.dataset.id, card = sec.firstElementChild, top = flow.offsetTop + card.offsetTop, h = card.offsetHeight;
-    const anchor = id === 'hero' ? 0 : Math.max(0, m ? top - vh * 0.34 : h > vh - 90 ? top - 70 : top + h / 2 - vh / 2);
+    const anchor = id === 'hero' || m ? 0 : Math.max(0, h > vh - 90 ? top - 70 : top + h / 2 - vh / 2);
     knots.push({ id, y0: anchor - d, y1: anchor + d, len: lenOf(id) });
   }
+  if (flipped) { const k = knots.find((x) => x.id === stepId); scrollTo(0, stepMode() || !k ? 0 : Math.min((k.y0 + k.y1) / 2, document.documentElement.scrollHeight - innerHeight)); }   // before updateHud() reads the step off the scroll position
   kick(); updateHud();
 }
 function targetLen() {
+  if (stepMode()) {                              // phone: at the stop of the step in view, or on the way there, eased like the scroll glide
+    const to = lenOf(stepId), t = drive ? (performance.now() - drive.t0) / drive.ms : 1;
+    if (t >= 1) { drive = null; return to; }
+    return drive.from + (to - drive.from) * (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
+  }
   const y = scrollY;
   if (!knots.length) return cur;
   if (reduceMotion) return knots.reduce((a, b) => Math.abs((b.y0 + b.y1) / 2 - y) < Math.abs((a.y0 + a.y1) / 2 - y) ? b : a).len;
@@ -816,7 +861,7 @@ function targetLen() {
   }
   return knots[knots.length - 1].len;
 }
-function nearest() { const y = scrollY; let best = knots[0]; for (const k of knots) if (Math.abs((k.y0 + k.y1) / 2 - y) < Math.abs((best.y0 + best.y1) / 2 - y)) best = k; return best?.id; }
+function nearest() { if (stepMode()) return stepId; const y = scrollY; let best = knots[0]; for (const k of knots) if (Math.abs((k.y0 + k.y1) / 2 - y) < Math.abs((best.y0 + best.y1) / 2 - y)) best = k; return best?.id; }
 function draw() {
   const key = state.mode === 'search' ? 'search' : 'apply', path = paths[key], T = total[key], L = Math.min(cur, T);
   const p = path.getPointAtLength(L), a = path.getPointAtLength(Math.max(0, L - 10)), b = path.getPointAtLength(Math.min(T, L + 10));
@@ -851,13 +896,15 @@ function tick(now) {
   { const v = (cur - prevCur) / (dt / 1000), sp = Math.abs(v);       // brake lights: standing still or clearly slowing; white lights: rolling backwards
     carMotion.brake = sp < 25 || sp < carMotion.speed * 0.93; carMotion.reverse = v < -25; carMotion.speed = sp; prevCur = cur; }
   draw();
-  if (cur !== tgt || barrier !== bt || barrier2 !== bt2) kick(); else lastT = 0;
+  if (cur !== tgt || barrier !== bt || barrier2 !== bt2 || drive) kick(); else lastT = 0;
 }
 function kick() { if (!raf) raf = requestAnimationFrame(tick); }
 function updateHud() {
   const id = nearest(), pill = $('#pill'); if (!id) return;
   const i = knots.findIndex((k) => k.id === id);
   { const w = $('#where'); if (w.textContent !== SECTIONS[id].name) w.textContent = SECTIONS[id].name; }      // announced to screen readers as the car reaches each stop
+  if (stepMode()) { pill.hidden = true; return; }      // a phone moves by the buttons on each sheet; the hint is about scrolling
+  stepId = id;
   const maxY = document.documentElement.scrollHeight - innerHeight, last = knots[knots.length - 1];
   const more = i < knots.length - 1 || scrollY < (last.y0 + last.y1) / 2 - innerHeight * 0.2;
   let msg = '';
@@ -872,6 +919,16 @@ let pendingY = null;                         // where a programmatic scroll is h
 addEventListener('scroll', () => { if (pendingY !== null && Math.abs(scrollY - pendingY) < 2) pendingY = null; kick(); updateHud(); }, { passive: true });
 addEventListener('resize', layout);
 mobileMQ.addEventListener('change', layout);
+// While the on-screen keyboard is up there is too little room under the map strip to type in, so the sheet takes the
+// whole screen above the keyboard (styles: body.kb). The keyboard covers the bottom of the layout viewport without
+// resizing it; the visual viewport is what shrinks.
+function setKeyboard(px) {
+  const up = stepMode() && px > 120;
+  if (up === document.body.classList.contains('kb') && (!up || flow.style.getPropertyValue('--kb') === px + 'px')) return;
+  document.body.classList.toggle('kb', up); flow.style.setProperty('--kb', up ? px + 'px' : '0px');
+  if (up && flow.contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' });
+}
+if (window.visualViewport) for (const ev of ['resize', 'scroll']) visualViewport.addEventListener(ev, () => { if (visualViewport.scale < 1.01) setKeyboard(Math.round(innerHeight - visualViewport.height - visualViewport.offsetTop)); });
 if ('ResizeObserver' in window) new ResizeObserver(layout).observe(flow);
 
 /* ---------- night, sound, car colour buttons ---------- */
@@ -901,7 +958,7 @@ const carBtn = $('#btn-car'), carPop = $('#car-colours');
 carBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4z" fill="var(--c)" stroke="none"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/><circle cx="7" cy="17" r="2" fill="#fff"/><circle cx="17" cy="17" r="2" fill="#fff"/></svg>';
 const light = (hex) => [1, 3, 5].reduce((sum, i, n) => sum + parseInt(hex.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][n], 0) > 160;       // pale paint gets a dark tick
 carPop.querySelector('.swrow').innerHTML = CAR_COLOURS.map((c) => `<button type="button" class="sw" role="radio" aria-checked="${c.id === carColour}" data-colour="${c.id}" style="--c:${c.hex};--tick:${light(c.hex) ? '#141b2b' : '#fff'}"><i></i>${c.name}</button>`).join('');
-const showColours = (on) => { carPop.hidden = !on; carBtn.setAttribute('aria-expanded', String(on)); if (on) carPop.querySelector('.sw[aria-checked=true]')?.focus({ preventScroll: true }); };
+const showColours = (on) => { carPop.hidden = !on; carBtn.setAttribute('aria-expanded', String(on)); carPop.parentElement.classList.toggle('open', on); if (on) carPop.querySelector('.sw[aria-checked=true]')?.focus({ preventScroll: true }); };
 carBtn.addEventListener('click', () => showColours(carPop.hidden));
 carPop.addEventListener('click', (e) => { const b = e.target.closest('.sw'); if (b) setCarColour(b.dataset.colour); });      // stays open, so colours can be tried one after another
 addEventListener('click', (e) => { if (!carPop.hidden && !e.target.closest('#btn-car, #car-colours')) showColours(false); });
@@ -920,5 +977,5 @@ if (state.user) ensure('choose');             // signed in on another page alrea
 layout(); cur = prevCur = targetLen(); draw();
 setCarColour(carColour);
 setNight(false);                              // always starts in daylight; the button switches to the night view
-window.__poc = { state, GARAGE, HOLIDAYS: UTP.HOLIDAYS, get cur() { return cur; }, get target() { return targetLen(); }, get barrier() { return barrier; }, get pendingY() { return pendingY; }, carMotion, total, STN, knots: () => knots, MIN_DATE };
+window.__poc = { state, GARAGE, HOLIDAYS: UTP.HOLIDAYS, get cur() { return cur; }, get target() { return targetLen(); }, get barrier() { return barrier; }, get pendingY() { return pendingY; }, get step() { return stepId; }, get driving() { return !!drive; }, setKeyboard, carMotion, total, STN, knots: () => knots, MIN_DATE };
 UTP.ui.header('apply.html');

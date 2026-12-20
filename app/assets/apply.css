@@ -80,14 +80,47 @@ h2 { font-size: 23px; }
 .scalebar .bar { height: 6px; border: 1.5px solid var(--ink); border-top: 0; }
 .disclaimer { position: fixed; left: 10px; bottom: 8px; z-index: 4; font-size: 11px; color: rgba(20, 27, 43, .8); background: rgba(255, 255, 255, .82); padding: 2px 8px; border-radius: 6px; }
 
+.steps-only { display: none; }
+/* Phone and narrow tablet: one step at a time, and nothing drives by scrolling (step mode in apply.js). The map shows in a
+   strip under the top bar, with the car a fifth of the way down (layout()). Under it the step in view is a sheet standing
+   on the bottom of the screen: as tall as its content, never taller than the room under the strip, scrolling inside
+   itself when it is longer, its 下一步 row held at the bottom. goTo() swaps the sheets sideways (data-pos, set by
+   placeSteps()) while the car drives to the next stop in the strip. */
 @media (max-width: 820px) {
-  .step { padding: 0 12px; justify-content: center; margin-top: 38vh; }
-  .step.hero { align-items: flex-end; padding-bottom: 12vh; }
-  .card { padding: 20px; border-radius: 18px; }
-  .disclaimer { display: none; }
-  .scalebar { bottom: 62px; }
-  .viewtools { right: auto; left: 10px; bottom: auto; top: calc(var(--bar-h) + 10px); }
+  main { position: fixed; left: 0; right: 0; top: 34vh; bottom: var(--kb, 0px); padding: 0; overflow: hidden; pointer-events: none; transition: top .2s ease; }
+  .step, .step.hero {
+    --pad: 20px; position: absolute; left: 0; right: 0; bottom: 0; display: block; max-width: 560px; max-height: 100%; min-height: 0; margin: 0 auto !important; padding: 0;
+    overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(15, 30, 60, .22);
+    visibility: hidden; transition: transform .35s ease, visibility 0s .35s;       /* a sheet stays visible until it has slid away */
+  }
+  .step[data-pos=before] { transform: translateX(-100vw); }
+  .step[data-pos=after] { transform: translateX(100vw); }
+  .step[data-pos=cur] { visibility: visible; transition: transform .35s ease; }
+  .card, .card.in { width: auto; padding: var(--pad) var(--pad) 0; border-radius: 0; background: none; box-shadow: none; opacity: 1; transform: none; transition: none; }
+  .card > :last-child:not(.nav) { margin-bottom: var(--pad); }
+  .nav { margin: 16px calc(-1 * var(--pad)) 0; padding: 12px var(--pad); background: #fff; }
+  /* the way forward stays in view at the bottom of the sheet; a row with only 上一步 in it waits at the end, out of the way of the step's own button */
+  body:not(.kb) .nav:has([data-nav=next]:not([hidden])) { position: sticky; bottom: 0; }
+  /* keyboard up (setKeyboard() in apply.js): the sheet takes the whole screen above the keyboard, over the map */
+  body.kb main { top: calc(var(--bar-h) + 8px); }
+  .scroll-only, .pill, .pill[hidden], .disclaimer { display: none; }       /* the scroll hints and the small print that would not fit */
+  .steps-only { display: inline; }
+  /* the map's buttons and scale bar share the strip; only the open colour panel reaches over a sheet */
+  .viewtools { z-index: 0; right: auto; left: 10px; bottom: auto; top: calc(var(--bar-h) + 10px); }
+  .viewtools.open { z-index: 4; }
   .swatches { right: auto; left: 0; bottom: auto; top: calc(100% + 8px); }
+  .scalebar { z-index: 0; left: auto; right: 10px; bottom: auto; top: calc(var(--bar-h) + 22px); pointer-events: none; }
+  /* things to tap are at least 44 px tall */
+  .card .btn.small { height: 44px; }
+  .card .linkbtn { min-height: 44px; padding: 0 10px; margin: 0 -10px; }
+  .guest header .linkbtn { margin: -10px -10px -10px 0; }
+  .card .agree.small { margin: -4px 0 2px; padding: 10px 0; }
+}
+@media (max-width: 820px) and (prefers-reduced-motion: reduce) { main, .step, .step[data-pos=cur] { transition: none; } }
+@media (max-width: 374px) {                    /* the narrowest phones */
+  .step, .step.hero { --pad: 16px; }
+  h1 { font-size: 26px; }
+  .row2.np { grid-template-columns: 1fr; gap: 0; }     /* name and phone number each get a full row */
 }
 /* car colour (set from the swatches) */
 #hero-car .paint { fill: var(--car, #d8262b); stroke: var(--car-edge, #8e1418); }
