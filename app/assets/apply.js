@@ -469,6 +469,7 @@ function setCarColour(id) {
   s.setProperty('--car', hex); s.setProperty('--car-hi', mix(hex, 255, 0.14)); s.setProperty('--car-lo', mix(hex, 0, 0.15)); s.setProperty('--car-edge', mix(hex, 0, 0.42));
   try { localStorage.setItem('utp-car', carColour); } catch { /* not remembered */ }
   document.querySelectorAll('.sw').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.colour === carColour)));
+  const b = document.getElementById('btn-car'); b.style.setProperty('--c', hex); b.title = `車色：${CAR_COLOURS.find((c) => c.id === carColour).name}`;   // the button wears the current colour
 }
 let audioCtx = null, soundOn = true;
 function beep(freqs, dur = 0.13) {
@@ -489,7 +490,6 @@ const SECTIONS = {
     <p class="eyebrow">課程作品 · 非學校官方系統</p>
     <h1>把車開進校園，<br>順路把申請填完。</h1>
     <p>整個流程只有一頁：按「下一步」或往下捲動前進，停下來的地方打字填寫。今天送出，最早趕得上 <strong id="earliest">${(() => { const d = UTP.parseYmd(MIN_DATE); return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${'日一二三四五六'[d.getDay()]}）`; })()}</strong>的活動；先備好每輛車的車號、貴賓姓名電話與進出時間。</p>
-    <div class="swatches" role="radiogroup" aria-label="車色"><span class="lab">選你的車色</span>${CAR_COLOURS.map((c) => `<button type="button" class="sw" role="radio" aria-checked="${c.id === carColour}" data-colour="${c.id}" style="--c:${c.hex}" aria-label="${c.name}色" title="${c.name}色"></button>`).join('')}</div>
     <div class="start"><button class="btn small" type="button" data-nav="start">開始 →</button><span class="cue"><i></i>或往下捲動</span></div>
     <p class="alt">常常申請、趕時間，或不方便捲動？<a href="form.html">改用快速表單</a></p>` },
 
@@ -753,7 +753,6 @@ flow.addEventListener('click', (e) => {
   else if (b.id === 'btn-again') again();
   else if (b.id === 'btn-track') { state.query = state.submitted.id; setMode('search'); }
   else if (b.id === 'btn-signout') { session.signOut(); location.reload(); }
-  else if (b.dataset.colour) setCarColour(b.dataset.colour);
 });
 // Enter moves on: next field, then next step. Typing is never interpreted as a shortcut.
 flow.addEventListener('keydown', (e) => {
@@ -869,7 +868,7 @@ addEventListener('resize', layout);
 mobileMQ.addEventListener('change', layout);
 if ('ResizeObserver' in window) new ResizeObserver(layout).observe(flow);
 
-/* ---------- night, sound ---------- */
+/* ---------- night, sound, car colour buttons ---------- */
 // Icons: Tabler Icons (MIT), outline set.
 const icon = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.map((p) => `<path d="${p}"/>`).join('')}</svg>`;
 const ICON = {
@@ -890,6 +889,23 @@ $('#btn-night').addEventListener('click', () => setNight(!document.body.classLis
 function showSound() { const b = $('#btn-sound'); b.innerHTML = soundOn ? ICON.volume : ICON.volumeOff; b.title = soundOn ? '音效：開' : '音效：關'; b.setAttribute('aria-pressed', String(soundOn)); }
 $('#btn-sound').addEventListener('click', () => { soundOn = !soundOn; showSound(); if (soundOn) beep([880]); });
 showSound();
+// car colour: the swatches stay folded away behind their button, beside night and sound, until someone asks for them
+const carBtn = $('#btn-car'), carPop = $('#car-colours');
+// the button is Tabler's car, its body painted in the colour in use (--c, set by setCarColour)
+carBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4z" fill="var(--c)" stroke="none"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/><circle cx="7" cy="17" r="2" fill="#fff"/><circle cx="17" cy="17" r="2" fill="#fff"/></svg>';
+const light = (hex) => [1, 3, 5].reduce((sum, i, n) => sum + parseInt(hex.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][n], 0) > 160;       // pale paint gets a dark tick
+carPop.querySelector('.swrow').innerHTML = CAR_COLOURS.map((c) => `<button type="button" class="sw" role="radio" aria-checked="${c.id === carColour}" data-colour="${c.id}" style="--c:${c.hex};--tick:${light(c.hex) ? '#141b2b' : '#fff'}"><i></i>${c.name}</button>`).join('');
+const showColours = (on) => { carPop.hidden = !on; carBtn.setAttribute('aria-expanded', String(on)); if (on) carPop.querySelector('.sw[aria-checked=true]')?.focus({ preventScroll: true }); };
+carBtn.addEventListener('click', () => showColours(carPop.hidden));
+carPop.addEventListener('click', (e) => { const b = e.target.closest('.sw'); if (b) setCarColour(b.dataset.colour); });      // stays open, so colours can be tried one after another
+addEventListener('click', (e) => { if (!carPop.hidden && !e.target.closest('#btn-car, #car-colours')) showColours(false); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !carPop.hidden) { showColours(false); carBtn.focus(); } });
+carPop.addEventListener('keydown', (e) => {                                                                                   // arrow keys walk the colours, as in any group of radio buttons
+  const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], all = [...carPop.querySelectorAll('.sw')], i = all.indexOf(e.target);
+  if (!d || i < 0) return;
+  e.preventDefault(); const b = all[(i + d + all.length) % all.length]; b.focus(); setCarColour(b.dataset.colour);
+});
+addEventListener('scroll', () => { if (!carPop.hidden) showColours(false); }, { passive: true });                             // driving on puts them away
 
 /* ---------- boot ---------- */
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
