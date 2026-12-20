@@ -69,7 +69,6 @@ try {
   check('approve: the seal lands in the 事務組 box with the note', await js(`(() => { const b = document.querySelectorAll('#signs > div')[2]; return !!b.querySelector('.seal') && b.textContent.includes('已建檔') && b.textContent.includes('主管已電話確認'); })()`));
   await shot('r05-approved-stamp.jpg'); await idle();
   check('approve: stage 3, out of the queue', (await rev(`__rev.record('UT-DEMO-103')`)).stage === 3 && same(await rev(`__rev.queue()`), ['UT-DEMO-101']));
-  check('approve: the plate moves from pending to let-through on the monitor', (await js(`[...document.querySelectorAll('#scene .filed')].map((g) => g.textContent).join(' ')`)).includes('RST-1357') && !(await js(`[...document.querySelectorAll('#scene .pending')].map((g) => g.textContent).join(' ')`)).includes('RST-1357'));
   await key('Enter', 'Enter', 13); await idle();
   check('later is disabled when it is the only one left', await js(`document.getElementById('btn-later').disabled`));
   await click('#btn-approve'); await idle();

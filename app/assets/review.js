@@ -197,14 +197,10 @@ function buildScene() {
     for (let i = 0; i < n; i++) { const x = xl + i * pw;
       rect(c, x, yt, pw, yb - yt, AL); rect(c, x + 9, yt + 9, pw - 18, yb - yt - 18, FAB, 2, { stroke: ALD, 'stroke-width': 1.5 }); rect(c, x + 9, yt + 9, pw - 18, yb - yt - 18, WEAVE, 2);
       rect(c, x + 9, yt + 9, pw - 18, 7, 'rgba(10,25,50,.2)'); rect(c, x + 9, yt + 9, 6, yb - yt - 18, 'rgba(10,25,50,.12)'); }      // the frame stands proud of the fabric
-    // what the reviewer has pinned up: this month, and two reminders
-    { const now = new Date(), x = 352, y = yt + 22, cal = note(c, x, y, 62, 84, '#fffdf7', -2, '#e8553d');
-      rect(cal, x, y, 62, 20, '#c8402c', 1); S('text', { x: x + 31, y: y + 16, 'text-anchor': 'middle', 'font-size': 11, fill: '#fff' }, cal).textContent = `${now.getMonth() + 1} 月`;
-      const first = new Date(now.getFullYear(), now.getMonth(), 1).getDay(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      for (let dd = 1; dd <= days; dd++) { const k = first + dd - 1, cx = x + 7 + (k % 7) * 8, cy = y + 30 + Math.floor(k / 7) * 9; if (dd === now.getDate()) S('circle', { cx: cx + 2, cy: cy + 2, r: 4.6, fill: 'none', stroke: '#c8402c', 'stroke-width': 1.4 }, cal); rect(cal, cx, cy, 4, 4, k % 7 === 0 || k % 7 === 6 ? '#e3a59b' : '#9aa3b3', 1); }
-      const s1 = note(c, 1178, yt + 50, 40, 40, '#ffe37a', -4, '#e8553d'); lines(s1, 1185, yt + 66, 26, 3, 7, 'rgba(80,60,0,.4)');
+    // what the reviewer has pinned up: two reminders (the date is on the desk calendar, once)
+    { const s1 = note(c, 1178, yt + 50, 40, 40, '#ffe37a', -4, '#e8553d'); lines(s1, 1185, yt + 66, 26, 3, 7, 'rgba(80,60,0,.4)');
       const s2 = note(c, 1222, yt + 62, 38, 38, '#bfe3c5', 6, '#4a7fb5'); lines(s2, 1228, yt + 78, 25, 3, 7, 'rgba(10,70,40,.35)');
-      for (const n of [cal, s1, s2]) n.pin(); }
+      for (const n of [s1, s2]) n.pin(); }
     rect(c, xl, yb - 16, xr - xl, 16, grad('partfoot', [[0, '#141b2b', 0], [1, '#141b2b', 0.22]]));
     for (const sx of [-1, 1]) {
       const X = sx * PX, edge = (Z0, Z1, h0, h1) => [P(X, Z0, h0), P(X, Z0, h1), P(X, Z1, h1), P(X, Z1, h0)];
@@ -259,7 +255,7 @@ function buildScene() {
     S('text', { x: mx, y: y0 - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#5a6478' }, c).textContent = '星期' + '日一二三四五六'[now.getDay()];
     for (let x = x0 + 7; x < x1 - 3; x += 9) S('path', { d: `M${x} ${y1 + 4}v-6`, stroke: '#6b7280', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, c); }
 
-  // monitor: the plate-recognition allow-list this reviewer is feeding
+  // monitor: an office PC at its desktop (what is on the screen is drawn by drawScreen)
   { const m = g();
     rect(m, 578, 204, 470, 274, 'rgba(10,20,40,.36)', 12, SOFT);      // its shadow on the partition behind
     S('ellipse', { cx: 812, cy: 512, rx: 128, ry: 17, fill: SH }, m);
@@ -336,7 +332,7 @@ function buildScene() {
     t.el.addEventListener('click', fn);
     t.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fn(); } });
   }
-  fit(); refresh();
+  drawScreen(); fit(); refresh();
 }
 
 // A sheet of paper lying in its pile: slightly askew, k sheets up the stack. corner(u, v, drop) is a point of it, with
@@ -375,34 +371,45 @@ function drawStack(t, n, stamped) {
     if (stamped) { const d = disc(t.cx, PILE + SHEET_Z - 140, BOARD + 2 + k * GAP, 30), [x, y] = c(0, -0.305); S('ellipse', { cx: x, cy: y, rx: d.rx, ry: d.ry, fill: 'rgba(232,85,61,.1)', stroke: '#e8553d', 'stroke-width': 3 }, t.paper); }
   }
 }
-// The monitor shows the plate-recognition system this desk feeds: a small app window with the allow-list, drawn from
-// the same records. Plates already filed are let through; plates waiting for 事務組 are listed as pending.
+// The monitor is set dressing: an office PC that never left Windows XP, idling at its desktop: a green hill under a blue
+// sky, a blue taskbar with a green 開始 button and the time in the tray. It is drawn in that manner, without Microsoft's
+// flag or photograph. Which plates are let in and which still wait is looked up in 查詢 (the finder further down).
 function drawScreen() {
-  const s = dyn.screen, role = ROLES[rstate.role]; s.textContent = '';
-  const X = 577, Y = 198, W = 446, H = 246, MX = X + 16, MR = X + W - 16, INK = '#141b2b', MUTED = '#5a6478';
-  const T = (x, y, str, size, fill, o = {}, parent = s) => { const t = S('text', { x, y, 'font-size': size, fill, 'text-anchor': o.anchor || 'start', style: `font-weight:${o.bold ? 700 : 400}${o.mono ? ';font-family:ui-monospace,Consolas,monospace' : ''}` }, parent); t.textContent = str; return t; };
-  const chip = (xr, y, str, bg, fg, parent) => { const w = str.length * 13.5 + 16; rect(parent, xr - w, y - 14.5, w, 20, bg, 10); T(xr - w / 2, y, str, 13, fg, { anchor: 'middle', bold: true }, parent); };
-  rect(s, X, Y, W, H, '#f4f6fa', 4);
-  rect(s, X, Y, W, 30, '#013893'); rect(s, X, Y + 26, W, 4, '#013893');          // title bar (square bottom corners)
-  T(MX, Y + 21, '車牌辨識系統', 15, '#fff', { bold: true }); T(MR, Y + 21, UTP.roc(new Date()), 13, 'rgba(255,255,255,.8)', { anchor: 'end' });
-  // the list
-  const filed = records().filter((r) => r.stage >= 3).map((r) => ({ r, l: lastBy(r, 'office') })).filter((x) => x.l).sort((a, b) => a.l.at < b.l.at ? 1 : -1).map((x) => x.r);
-  const pending = queue('office'), cars = (list) => list.reduce((n, r) => n + r.guests.length, 0);
-  T(MX, Y + 58, '臨停白名單', 18, INK, { bold: true });
-  chip(MR, Y + 57, `${role.todo} ${queue().length} 件`, '#fff1d6', '#7a4b00', s);
-  T(MX, Y + 80, `已放行車號 ${cars(filed)}　待建檔 ${cars(pending)}`, 14, MUTED);
-  S('path', { d: `M${MX} ${Y + 92}H${MR}`, stroke: '#d0d6e0', 'stroke-width': 1.5 }, s);
-  const row = (r, x, ok) => [x.plate, r.date.slice(5).replace('-', '/'), `${x.from}–${x.to}`, ok];
-  const rows = [...filed.flatMap((r) => r.guests.map((x) => row(r, x, true))), ...pending.flatMap((r) => r.guests.map((x) => row(r, x, false)))];
-  const MAX = 4, shown = rows.length > MAX ? MAX - 1 : MAX;      // the last line is kept for "N more" when the list is longer
-  if (!rows.length) { T(MX, Y + 122, '名單是空的', 15, MUTED); S('rect', { class: 'caret', x: MX + 82, y: Y + 108, width: 9, height: 17, fill: MUTED }, s); }
-  rows.slice(0, shown).forEach(([plate, date, time, ok], i) => { const y = Y + 120 + i * 32, grp = S('g', { class: ok ? 'filed' : 'pending' }, s);
-    if (i) S('path', { d: `M${MX} ${y - 21}H${MR}`, stroke: '#e7ebf3' }, grp);
-    T(MX, y, plate, 18, INK, { bold: true, mono: true }, grp); T(MX + 138, y, date, 14, MUTED, {}, grp); T(MX + 196, y, time, 14, MUTED, {}, grp);
-    chip(MR, y, ok ? '已放行' : '待建檔', ok ? '#e1f2e8' : '#fff1d6', ok ? '#14603a' : '#7a4b00', grp); });
-  if (rows.length > shown) T(MX, Y + 120 + shown * 32, `還有 ${rows.length - shown} 筆`, 14, MUTED);
+  const s = dyn.screen; s.textContent = '';
+  const X = 577, Y = 198, W = 446, H = 246, BAR = 26, TOP = Y + H - BAR, MID = TOP + BAR / 2, PALE = 'rgba(255,255,255,.85)';
+  S('rect', { x: X, y: Y, width: W, height: H, rx: 4 }, S('clipPath', { id: 'pc' }, s));
+  const grad = (id, stops) => { const el = S('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 }, s); for (const [o, c] of stops) S('stop', { offset: o, 'stop-color': c }, el); return `url(#${id})`; };
+  const v = S('g', { 'clip-path': 'url(#pc)' }, s);
+  const T = (x, y, str, size, fill, anchor) => { const t = S('text', { x, y, 'font-size': size, fill, 'text-anchor': anchor }, v); t.textContent = str; t.style.fontWeight = 700; return t; };
+  // wallpaper: sky with a few clouds, a far hill, and the near one with the light on its crest
+  rect(v, X, Y, W, H, grad('pcsky', [[0, '#2467d2'], [0.35, '#5c9bea'], [0.62, '#cfe4fa']]));
+  for (const [cx, cy, k] of [[330, 40, 1], [130, 64, 0.7], [408, 88, 0.5]]) for (const [dx, dy, rx, ry] of [[0, 0, 46, 12], [-22, -8, 22, 11], [14, -11, 26, 13]]) S('ellipse', { cx: X + cx + dx * k, cy: Y + cy + dy * k, rx: rx * k, ry: ry * k, fill: '#fff', opacity: 0.9 }, v);
+  S('path', { d: `M${X + 190} ${Y + 152}Q${X + 350} ${Y + 98} ${X + W} ${Y + 122}V${Y + H}H${X + 190}Z`, fill: '#4c983a' }, v);
+  S('path', { d: `M${X} ${Y + 152}C${X + 110} ${Y + 112} ${X + 230} ${Y + 104} ${X + 320} ${Y + 126}S${X + 410} ${Y + 150} ${X + W} ${Y + 138}V${Y + H}H${X}Z`, fill: grad('pchill', [[0, '#93d441'], [0.45, '#5fb02c'], [1, '#37861f']]) }, v);
+  S('path', { d: `M${X} ${Y + 192}Q${X + 160} ${Y + 150} ${X + 330} ${Y + 200}T${X + W} ${Y + 194}V${Y + H}H${X}Z`, fill: 'rgba(20,80,20,.2)' }, v);
+  // shortcuts down the left edge (a folder, a document, the parking system) and the bin in the far corner; their names
+  // are too small to read from the chair
+  const name = (x, y, w) => rect(v, x + 13 - w / 2, y + 29, w, 3.5, PALE, 2);
+  { const x = X + 20, y = Y + 16; rect(v, x, y + 3, 26, 20, '#d9a53a', 2); rect(v, x, y, 12, 7, '#d9a53a', 2); rect(v, x, y + 7, 26, 16, '#f6d167', 2); name(x, y, 30); }
+  { const x = X + 20, y = Y + 66; S('path', { d: `M${x + 4} ${y}h12l6 6v18h-18z`, fill: '#fff' }, v); S('path', { d: `M${x + 16} ${y}v6h6z`, fill: '#c3cee0' }, v); for (let i = 0; i < 3; i++) rect(v, x + 7, y + 10 + i * 4, 12, 1.6, '#9aa7bd'); name(x, y, 34); }
+  { const x = X + 20, y = Y + 116; rect(v, x + 1, y, 24, 24, '#fff', 6); T(x + 13, y + 18.5, 'P', 18, '#013893', 'middle'); name(x, y, 26); }
+  { const x = X + W - 48, y = Y + 172; S('path', { d: `M${x + 3} ${y + 4}h20l-2.5 20h-15z`, fill: 'rgba(255,255,255,.85)', stroke: '#8fa3bb', 'stroke-width': 1 }, v); rect(v, x + 1, y, 24, 3.5, '#fff', 1.5); for (let i = 0; i < 3; i++) rect(v, x + 8 + i * 4.5, y + 8, 1.4, 12, '#8fa3bb'); name(x, y, 30); }
+  // taskbar: the 開始 button, the one program that is running, and the tray with the clock
+  rect(v, X, TOP, W, BAR, grad('pcbar', [[0, '#4b8ff5'], [0.12, '#2b6fe8'], [0.55, '#245edb'], [1, '#1941a5']]));
+  S('path', { d: `M${X} ${TOP}h56a13 13 0 0 1 0 ${BAR}h-56z`, fill: grad('pcstart', [[0, '#7fd66a'], [0.16, '#45a842'], [0.7, '#36953a'], [1, '#2a7a30']]) }, v);
+  for (const [dx, dy] of [[0, 0], [6, 0], [0, 6], [6, 6]]) rect(v, X + 9 + dx, MID - 5.5 + dy, 5, 5, '#fff', 1);
+  T(X + 25, MID + 4.5, '開始', 13, '#fff', 'start').style.fontStyle = 'italic';
+  rect(v, X + 80, TOP + 3, 120, BAR - 6, '#1c4fb4', 3); rect(v, X + 86, MID - 6, 12, 12, '#fff', 3); T(X + 92, MID + 3.4, 'P', 9.5, '#013893', 'middle'); rect(v, X + 104, MID - 2, 72, 4, PALE, 2);
+  rect(v, X + W - 78, TOP, 78, BAR, grad('pctray', [[0, '#32b6f7'], [0.12, '#1594ea'], [1, '#0d76d0']])); rect(v, X + W - 78, TOP, 1.5, BAR, 'rgba(0,30,90,.45)');
+  S('circle', { cx: X + W - 64, cy: MID, r: 4, fill: PALE }, v); rect(v, X + W - 55, MID - 4, 8, 8, PALE, 2);
+  rect(v, X, TOP, W, 1.5, 'rgba(255,255,255,.3)');
+  dyn.pcTime = T(X + W - 10, MID + 4, '', 12, '#fff', 'end');
 }
-function drawClock() { const d = new Date(), m = d.getMinutes() * 6, h = (d.getHours() % 12) * 30 + d.getMinutes() / 2; for (const [el, a] of [[dyn.min, m], [dyn.minS, m], [dyn.hour, h], [dyn.hourS, h]]) el.setAttribute('transform', `rotate(${a} 800 118)`); }
+function drawClock() {
+  const d = new Date(), m = d.getMinutes() * 6, h = (d.getHours() % 12) * 30 + d.getMinutes() / 2;
+  for (const [el, a] of [[dyn.min, m], [dyn.minS, m], [dyn.hour, h], [dyn.hourS, h]]) el.setAttribute('transform', `rotate(${a} 800 118)`);
+  dyn.pcTime.textContent = `${UTP.pad(d.getHours())}:${UTP.pad(d.getMinutes())}`;
+}
 
 // Frame the desk: fill the height, crop or extend the sides; when the window is too narrow for both trays, zoom
 // out to fit them and let the wall take the extra height.
@@ -425,7 +432,7 @@ function refresh() {
   dyn.inbox.el.classList.toggle('empty', !q.length); dyn.inbox.el.setAttribute('aria-disabled', String(!q.length));
   dyn.outbox.el.setAttribute('aria-label', `已處理文件 ${done.length} 件，查看清單`);
   dyn.plate.textContent = role.name;
-  drawScreen(); drawClock();
+  drawClock();
   document.querySelectorAll('.roles [data-role]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.role === rstate.role)));
   intro.innerHTML = q.length ? `
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
@@ -594,7 +601,7 @@ function renderFind() {
   findlist.innerHTML = list.map((r) => {
     const mine = queue().some((x) => x.id === r.id);
     return `<article class="rec"><h3><span class="plate">${esc(r.id)}</span>${UTP.ui.tag(r)}${r.demo ? '<span class="tag muted">示範資料</span>' : ''}${r.imported ? '<span class="tag muted">CSV 匯入</span>' : ''}</h3>
-      <p class="meta">${esc(r.unit)}　${esc(r.applicant)}　${esc(r.campus)}<br>${esc(UTP.dateRange(r))}　${esc(r.event)}<br>車號：${r.guests.map((g) => `<span class="plate">${esc(g.plate)}</span>`).join('、')}</p>
+      <p class="meta">${esc(r.unit)}　${esc(r.applicant)}　${esc(r.campus)}<br>${esc(UTP.dateRange(r))}　${esc(r.event)}<br>車號：${r.guests.map((g) => `<span class="plate">${esc(g.plate)}</span> ${esc(g.from)}–${esc(g.to)}${g.overnight ? '（隔日）' : ''}`).join('、')}</p>
       ${r.returned ? `<p class="note bad">退回原因（${(ROLES[r.returned.role] || {}).short || ''}）：${esc(r.returned.reason)}</p>` : ''}
       ${recordOf(r)}
       ${mine ? `<button class="btn small" type="button" data-take="${esc(r.id)}">拿起來審核</button>` : ''}</article>`; }).join('');

@@ -18,8 +18,6 @@ body { background: var(--wall); overflow: hidden; }
 .steam { animation: steam 4s ease-in-out infinite; }
 .steam.b { animation-delay: -2s; }
 @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .55; } 100% { opacity: 0; transform: translateY(-16px); } }
-.caret { animation: caret 1.1s steps(1) infinite; }
-@keyframes caret { 50% { opacity: 0; } }
 
 
 .card {
@@ -148,7 +146,7 @@ h2 { font-size: 21px; }
   .card { padding: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .steam, .caret, .seal.thump { animation: none; }
+  .steam, .seal.thump { animation: none; }
   .steam { opacity: .4; }
   .hot .sheets, .review, .panel { transition: none; }
 }
