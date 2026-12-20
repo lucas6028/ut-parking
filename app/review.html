@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="assets/review.css">
 </head>
 <body>
-<div id="stage"><svg id="scene" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="辦公桌：左邊是待審文件，右邊是已處理文件，後面的電腦可以查詢申請"><g id="world"></g></svg></div>
+<div id="stage"><svg id="scene" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="辦公桌：左側為待審文件，右側為已處理文件，後方電腦可查詢申請"><g id="world"></g></svg></div>
 
 <header class="topbar" id="topbar">
   <div class="roles" role="group" aria-label="審核身分（示範用，可自由切換）">
@@ -20,7 +20,7 @@
 
 <section class="card intro" id="intro" aria-live="polite"></section>
 <p class="pill" id="pill" role="status"></p>
-<div class="disclaimer">課程作品 · 紀錄只存在這個瀏覽器 · 示範資料的姓名、車號皆為虛構</div>
+<div class="disclaimer">課程作品 · 紀錄僅儲存於本瀏覽器 · 示範資料之姓名、車號皆為虛構</div>
 
 <div class="review" id="review" hidden role="dialog" aria-modal="true" aria-labelledby="paper-title">
   <article class="sheet" id="sheet" tabindex="-1"></article>
@@ -38,7 +38,7 @@
     <header class="findhead">
       <p class="eyebrow">審核端 · 全部申請</p>
       <h2 id="find-title">查詢申請</h2>
-      <button class="closex" id="btn-find-close" type="button" aria-label="關閉，回到桌面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      <button class="closex" id="btn-find-close" type="button" aria-label="關閉並返回桌面"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </header>
     <div class="findtools">
       <div class="findrow">
@@ -64,7 +64,7 @@
       <div id="findlist"></div>
     </div>
     <footer class="findfoot">
-      <p class="meta">一次要建很多件申請時，用 CSV 匯入；寫入前會先列出內容讓你確認。</p>
+      <p class="meta">如需批次建立多件申請，請以 CSV 匯入；寫入前將先列出內容供您確認。</p>
       <div class="ioacts">
         <button class="btn ghost small" id="btn-import" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg><span>匯入 CSV</span></button>
         <button class="btn ghost small" id="btn-template" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h8"/></svg><span>下載範本</span></button>

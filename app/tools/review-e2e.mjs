@@ -133,7 +133,7 @@ try {
   await setVal('#find-q', '天母 研討會');
   check('search: several words must all match', (await ids()) === 'UT-DEMO-105', await ids());
   await setVal('#find-q', '<b>沒有</b>');
-  check('search: nothing found is said in words', (await ids()) === '' && (await js(`document.getElementById('find-count').textContent`)) === '沒有符合條件的申請');
+  check('search: nothing found is said in words', (await ids()) === '' && (await js(`document.getElementById('find-count').textContent`)) === '查無符合條件的申請');
   await click('#btn-find-clear'); await click('[data-status="head"]');
   check('search: filter by status, with counts on the buttons', (await ids()) === 'UT-DEMO-105,UT-DEMO-104' && (await js(`[...document.querySelectorAll('#find-status i')].map((e) => e.textContent).join()`)) === '5,2,3,0,0,0', await ids());
   check('search: an application on the other desk cannot be picked up from here', await js(`!document.querySelector('[data-take]')`));
@@ -192,7 +192,7 @@ try {
     fs.writeFileSync(thin, sheetText([BASE], HEAD.filter((h) => h !== '車號')));
     await picked(good);
     const io = await js(`document.getElementById('find-io').textContent`);
-    check('csv import: the preview counts what will be filed, skipped and refused, naming the row', io.includes('可匯入 1 件（2 輛車）') && io.includes('1 件的編號已存在，會略過') && io.includes('1 件有問題，不會匯入') && io.includes('第 4 列：') && io.includes('等待單位主管核章'), io);
+    check('csv import: the preview counts what will be filed, skipped and refused, naming the row', io.includes('可匯入 1 件（2 輛車）') && io.includes('1 件的編號已存在，將略過') && io.includes('1 件資料有誤，將不匯入') && io.includes('第 4 列：') && io.includes('等待單位主管核章'), io);
     check('csv import: the file is only read: nothing is stored yet, and there is a go button', (await js(`UTP.store.all().length`)) === store0 && (await js(`document.getElementById('btn-import-go').textContent`)) === '匯入 1 件');
     await shot('r09d-import-preview.jpg');
     await click('#btn-import-cancel');

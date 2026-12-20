@@ -473,27 +473,27 @@ function fit() {
 /* ---------- desk state → scene, intro card, status pill ---------- */
 const intro = $('#intro'), pill = $('#pill'), review = $('#review'), sheet = $('#sheet'), panel = $('#panel'), outbox = $('#outbox'), outlist = $('#outlist'), finder = $('#finder'), findlist = $('#findlist');
 let current = null, busy = false;
-const PC_HINT = '要找某一件，或匯出、匯入 CSV，點桌上的電腦。';      // the monitor carries no label on the desk, so the card says what it is for
+const PC_HINT = '如需查詢特定申請，或匯出、匯入 CSV，請點選桌上的電腦。';      // the monitor carries no label on the desk, so the card says what it is for
 function refresh() {
   const role = ROLES[rstate.role], q = queue(), done = processed(), other = rstate.role === 'office' ? 'head' : 'office';
   drawStack(dyn.inbox, q.length - (current ? 1 : 0), false); drawStack(dyn.outbox, done.length, true);
   dyn.inbox.label.textContent = `待審 ${q.length} 件`; dyn.outbox.label.textContent = `已處理 ${done.length} 件`;
-  dyn.inbox.el.setAttribute('aria-label', q.length ? `待審文件 ${q.length} 件，拿起最上面一件` : '待審文件：目前沒有');
+  dyn.inbox.el.setAttribute('aria-label', q.length ? `待審文件 ${q.length} 件，開啟最上方一件` : '待審文件：目前無待審案件');
   dyn.inbox.el.classList.toggle('empty', !q.length); dyn.inbox.el.setAttribute('aria-disabled', String(!q.length));
-  dyn.outbox.el.setAttribute('aria-label', `已處理文件 ${done.length} 件，查看清單`);
+  dyn.outbox.el.setAttribute('aria-label', `已處理文件 ${done.length} 件，檢視清單`);
   dyn.plate.textContent = role.name;
   drawClock();
   document.querySelectorAll('.roles [data-role]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.role === rstate.role)));
   intro.innerHTML = q.length ? `
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
-      <h1>桌上有 ${q.length} 件申請${role.todo}</h1>
-      <p>點左邊那疊文件，最上面一張會拿到面前。看完後蓋章或退回，文件就移到右邊的「已處理」。${PC_HINT}</p>
-      <button class="btn" id="btn-open" type="button">拿起最上面一件 →</button>` : `
+      <h1>共 ${q.length} 件申請${role.todo}</h1>
+      <p>請點選左側的待審文件，即可開啟最上方一件。審閱並完成簽核或退回後，文件將移至右側「已處理」。${PC_HINT}</p>
+      <button class="btn" id="btn-open" type="button">開啟最上方一件 →</button>` : `
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
-      <h1>待審的都處理完了</h1>
-      <p>${done.length ? `右邊的匣子裡有 ${done.length} 件已處理，可以點開查看或撤回。` : '這個身分目前沒有文件要看。'}${queue(other).length ? `另一個身分還有 ${queue(other).length} 件。` : ''}${PC_HINT}</p>
-      <button class="btn ghost" id="btn-switch" type="button">換成${esc(ROLES[other].name)}</button>`;
-  pill.textContent = q.length ? `待審 ${q.length} 件 · 點左邊的文件堆，或按 Enter 拿起最上面一件` : `沒有待審文件 · 已處理 ${done.length} 件`;
+      <h1>待審案件已全數處理完畢</h1>
+      <p>${done.length ? `右側已處理文件共 ${done.length} 件，可點選檢視或撤回。` : '此身分目前無待審文件。'}${queue(other).length ? `另一身分尚有 ${queue(other).length} 件待審。` : ''}${PC_HINT}</p>
+      <button class="btn ghost" id="btn-switch" type="button">切換為${esc(ROLES[other].name)}</button>`;
+  pill.textContent = q.length ? `待審 ${q.length} 件 · 請點選左側待審文件，或按 Enter 開啟最上方一件` : `目前無待審文件 · 已處理 ${done.length} 件`;
   fit();      // the card has just changed height
 }
 function setRole(r) { if (current || busy || !ROLES[r] || r === rstate.role) return; rstate.role = r; store.setRole(r); refresh(); }
@@ -526,7 +526,7 @@ function renderSheet(rec, fresh = false) {
       ${rec.guests.map((g, i) => `<tr><td class="${badPlates.has(g.plate) ? 'flag' : ''}"><span class="plate">${esc(g.plate)}</span></td><td>${esc(g.name)}${g.phone ? `<br><small>${esc(g.phone)}</small>` : ''}</td><td class="${badTimes.has(i) ? 'flag' : ''}">${esc(g.from)} – ${esc(g.to)}${g.overnight ? '（隔日）' : ''}</td></tr>`).join('')}
     </tbody></table>
     <div class="signs" id="signs">
-      <div><strong>申請人</strong>${esc(rec.applicant)}<br><small>${stamp(rec.createdAt)} 送出${again >= 0 ? `<br>${stamp(rec.log[again].at)} 修改後重送` : ''}</small></div>
+      <div><strong>申請人</strong>${esc(rec.applicant)}<br><small>${stamp(rec.createdAt)} 送出${again >= 0 ? `<br>${stamp(rec.log[again].at)} 修改後重新送出` : ''}</small></div>
       <div class="${waiting('head') ? 'now' : ''}"><strong>申請單位主管</strong>${head ? sealHTML(head, isNew(head)) : `<span class="wait">${waiting('head') ? '等待核章' : '—'}</span>`}</div>
       <div class="${waiting('office') ? 'now' : ''}"><strong>事務組 車牌系統建檔</strong>${office ? `${sealHTML(office, isNew(office))}${office.note ? `<br><small>備註：${esc(office.note)}</small>` : ''}` : `<span class="wait">${waiting('office') ? '等待建檔' : '—'}</span>`}</div>
     </div>
@@ -537,18 +537,18 @@ function renderSheet(rec, fresh = false) {
 const recordOf = (rec, open = false) => `<details class="history"${open ? ' open' : ''}><summary>審核紀錄</summary>${UTP.ui.log(rec)}</details>`;
 function renderPanel(rec) {
   const role = ROLES[rstate.role], bad = checks(rec).filter((c) => !c.ok), n = queue().length;       // only what needs a look is listed; a clean application gets the one line below
-  const chips = [...bad.map((c) => c.text), '資料不全，請補齊後重新申請'];
+  const chips = [...bad.map((c) => c.text), '資料不完整，請補齊後重新申請'];
   panel.innerHTML = `
-    <p class="eyebrow">${esc(role.name)} · ${queue()[0]?.id === rec.id ? `待審 ${n} 件中最上面的一件` : `從查詢結果拿起，待審共 ${n} 件`}</p>
+    <p class="eyebrow">${esc(role.name)} · ${queue()[0]?.id === rec.id ? `待審 ${n} 件中之第 1 件` : `由查詢結果開啟，待審共 ${n} 件`}</p>
     <h2>${role.ask}</h2>
     ${bad.length ? `<ul class="checks" id="checks">${bad.map((c) => `<li class="bad">${esc(c.text)}</li>`).join('')}</ul>` : ''}
-    <p class="fine">${bad.length ? `有 ${bad.length} 項需要留意，已在文件上用黃底標出。` : '自動檢查沒有發現問題。'}檢查只是輔助，決定權在審核人。</p>
+    <p class="fine">${bad.length ? `共 ${bad.length} 項須留意，已於文件上以黃底標示。` : '自動檢查未發現異常。'}自動檢查僅供參考，仍由審核人員決定。</p>
     ${recordOf(rec, rec.log.some((l) => l.action === 'return'))}
-    <label class="field"><span class="lab">備註 <span class="hint">（退回時必填，會給申請人看）</span></span><textarea id="f-note" aria-describedby="err-note"></textarea><span class="err" id="err-note" role="alert"></span></label>
+    <label class="field"><span class="lab">備註 <span class="hint">（退回時必填，將提供申請人參閱）</span></span><textarea id="f-note" aria-describedby="err-note"></textarea><span class="err" id="err-note" role="alert"></span></label>
     <div class="chips" aria-label="常用退回原因">${chips.map((c) => `<button type="button" data-chip="${esc(c)}">＋ ${esc(c.length > 16 ? c.slice(0, 15) + '…' : c)}</button>`).join('')}</div>
     <button class="btn" id="btn-approve" type="button">${role.btn}</button>
     <div class="acts2"><button class="btn ghost danger" id="btn-return" type="button">退回申請人</button><button class="btn ghost" id="btn-later" type="button"${n < 2 ? ' disabled' : ''}>稍後處理</button></div>
-    <button class="linkbtn" id="btn-back" type="button">先放回桌上（Esc）</button>`;
+    <button class="linkbtn" id="btn-back" type="button">返回桌面（Esc）</button>`;
 }
 // move the sheet between its place on the desk and the reading position
 function fly(tray, dir) {
@@ -589,11 +589,11 @@ async function close(kind) {
 async function act(action) {
   if (busy || !current) return;
   const ta = $('#f-note'), note = ta.value.trim();
-  if (action === 'return' && !note) { ta.setAttribute('aria-invalid', 'true'); $('#err-note').textContent = '請寫下退回原因，申請人才知道要改什麼'; ta.focus(); return; }
+  if (action === 'return' && !note) { ta.setAttribute('aria-invalid', 'true'); $('#err-note').textContent = '請填寫退回原因，以利申請人修正'; ta.focus(); return; }
   busy = true;
   panel.querySelectorAll('button, textarea').forEach((el) => { el.disabled = true; });
   if (!decide(current, action, note)) {          // withdrawn or already handled elsewhere while it lay open here
-    const id = current.id; await putAway('in'); pill.textContent = `${id} 已不在待審中（申請人撤回，或已在別處處理）`; busy = false; return;
+    const id = current.id; await putAway('in'); pill.textContent = `${id} 已不在待審清單（申請人已撤回，或已於他處處理）`; busy = false; return;
   }
   renderSheet(current, true);
   const mark = sheet.querySelector('.thump');
@@ -616,14 +616,14 @@ function renderOut() {
   const role = ROLES[rstate.role], list = processed();
   outlist.innerHTML = `
     <p class="eyebrow">${esc(role.name)} · 已處理</p>
-    <h2 id="out-title" tabindex="-1">右邊匣子裡的 ${list.length} 件</h2>
-    ${list.length ? '' : '<p class="note">還沒有處理過的文件。</p>'}
+    <h2 id="out-title" tabindex="-1">已處理文件共 ${list.length} 件</h2>
+    ${list.length ? '' : '<p class="note">目前尚無已處理文件。</p>'}
     ${list.map((r) => { const l = lastBy(r, rstate.role), ret = l.action === 'return';
       return `<article class="rec"><h3><span class="plate">${esc(r.id)}</span><span class="tag ${ret ? 'bad' : 'ok'}">${ret ? '已退回申請人' : role.did}</span></h3>
         <p class="meta">${esc(r.unit)}　${esc(UTP.dateRange(r))}　${esc(r.event)}<br>車號：${r.guests.map((g) => `<span class="plate">${esc(g.plate)}</span>`).join('、')}<br>${stamp(l.at)}${l.note ? `　${ret ? '原因' : '備註'}：${esc(l.note)}` : ''}</p>
         ${recordOf(r)}
-        ${canUndo(r) ? `<button class="btn ghost small" type="button" data-undo="${esc(r.id)}">撤回，放回待審</button>` : '<p class="meta">下一關已處理，無法撤回。</p>'}</article>`; }).join('')}
-    <div class="listfoot"><button class="btn small" id="btn-out-close" type="button">回到桌面</button><button class="linkbtn" id="btn-reset" type="button">重置示範資料</button></div>`;
+        ${canUndo(r) ? `<button class="btn ghost small" type="button" data-undo="${esc(r.id)}">撤回並重新列入待審</button>` : '<p class="meta">下一階段已處理，無法撤回。</p>'}</article>`; }).join('')}
+    <div class="listfoot"><button class="btn small" id="btn-out-close" type="button">返回桌面</button><button class="linkbtn" id="btn-reset" type="button">重置示範資料</button></div>`;
 }
 function openOut() { if (busy || current) return; renderOut(); outbox.hidden = false; lockDesk(true); $('#out-title').focus({ preventScroll: true }); }
 function closeOut() { if (outbox.hidden) return; outbox.hidden = true; lockDesk(false); refresh(); dyn.outbox.el.focus({ preventScroll: true }); }
@@ -673,7 +673,7 @@ function renderFind() {
   $('#filter-n').textContent = set.length; $('#filter-n').hidden = !set.length; fbtn.classList.toggle('on', !!set.length);
   $('#find-active').innerHTML = set.map(([k, t]) => `<button type="button" class="fchip" data-drop="${k}" aria-label="移除條件：${esc(t)}">${esc(t)}${ic('x')}</button>`).join('');
   listed = list;
-  $('#find-count').textContent = list.length ? `找到 ${list.length} 件` : '沒有符合條件的申請';
+  $('#find-count').textContent = list.length ? `符合條件共 ${list.length} 件` : '查無符合條件的申請';
   $('#btn-export span').textContent = `匯出 CSV（${list.length} 件）`; $('#btn-export').disabled = !list.length;
   $('#btn-find-clear').hidden = !want.q && !want.date && !want.status;
   // A table row per application: what tells it apart from the others is in the columns, the rest opens under it. Rows
@@ -693,8 +693,8 @@ function renderFind() {
         ${r.returned ? `<p class="note bad">退回原因（${(ROLES[r.returned.role] || {}).short || ''}）：${esc(r.returned.reason)}</p>` : ''}
         ${UTP.ui.log(r)}
       </div></details>
-      ${mine ? `<button class="btn small" type="button" data-take="${esc(r.id)}">拿起來審核${ic('go')}</button>` : ''}</article>`; }).join('')
-    : `<p class="empty">${ic('none')}換個關鍵字，或調整篩選條件。</p>`;
+      ${mine ? `<button class="btn small" type="button" data-take="${esc(r.id)}">開啟審核${ic('go')}</button>` : ''}</article>`; }).join('')
+    : `<p class="empty">${ic('none')}請更換關鍵字，或調整篩選條件。</p>`;
 }
 function openFind() {
   if (busy || current || !outbox.hidden || !finder.hidden) return;
@@ -728,19 +728,19 @@ function showIO(html, taking = false) {
 function ioFail(name, why) { plan = null; showIO(`<p class="note bad">${ic('bad')}${esc(name)}：${esc(why)}</p><div class="acts"><button class="btn ghost small" id="btn-import-cancel" type="button">關閉</button></div>`, true); }
 function ioPreview(name) {
   const p = plan, parts = [['ok', `可匯入 ${p.ready.length} 件（${p.cars} 輛車）`]];
-  if (p.skipped.length) parts.push(['skip', `${p.skipped.length} 件的編號已存在，會略過`]);
-  if (p.bad) parts.push(['bad', `${p.bad} 件有問題，不會匯入`]);
+  if (p.skipped.length) parts.push(['skip', `${p.skipped.length} 件的編號已存在，將略過`]);
+  if (p.bad) parts.push(['bad', `${p.bad} 件資料有誤，將不匯入`]);
   const MAX = 8, more = p.errors.length - MAX;
   showIO(`<p class="meta file">${ic('sheet')}${esc(name)}</p>
     <ul class="iosum">${parts.map(([k, t]) => `<li class="${k}">${ic(k)}${t}</li>`).join('')}</ul>
-    ${p.errors.length ? `<ul class="ioerr">${p.errors.slice(0, MAX).map((x) => `<li>第 ${x.row} 列：${esc(x.text)}</li>`).join('')}${more > 0 ? `<li>還有 ${more} 項</li>` : ''}</ul>` : ''}
-    <p class="fine">匯入的申請從「等待單位主管核章」開始，之後照一般流程簽核；已有的申請不會被改動。</p>
+    ${p.errors.length ? `<ul class="ioerr">${p.errors.slice(0, MAX).map((x) => `<li>第 ${x.row} 列：${esc(x.text)}</li>`).join('')}${more > 0 ? `<li>另有 ${more} 項</li>` : ''}</ul>` : ''}
+    <p class="fine">匯入之申請自「等待單位主管核章」階段開始，其後依一般流程簽核；既有申請不受影響。</p>
     <div class="acts">${p.ready.length ? `<button class="btn small" id="btn-import-go" type="button">匯入 ${p.ready.length} 件</button>` : ''}<button class="btn ghost small" id="btn-import-cancel" type="button">取消</button></div>`, true);
 }
 async function readFile(file) {
   plan = null; showIO('');
   if (file.size > 1048576) return ioFail(file.name, '檔案超過 1 MB，無法匯入。');
-  let p; try { p = UTP.csv.read(UTP.csv.decode(await file.arrayBuffer())); } catch { return ioFail(file.name, '無法讀取這個檔案。'); }
+  let p; try { p = UTP.csv.read(UTP.csv.decode(await file.arrayBuffer())); } catch { return ioFail(file.name, '無法讀取此檔案。'); }
   if (finder.hidden) return;                    // closed while the file was being read
   if (p.fatal) return ioFail(file.name, p.fatal);
   plan = p; ioPreview(file.name);
@@ -764,7 +764,7 @@ finder.addEventListener('click', (e) => {
   else if (b.id === 'btn-import-cancel') { plan = null; showIO(''); $('#btn-import').focus({ preventScroll: true }); }
   else if (b.id === 'btn-import-go') {
     const made = plan ? store.importAll(plan.ready) : [];
-    plan = null; showIO(`<p class="okline">${ic('ok')}已匯入 ${made.length} 件（${cars(made)} 輛車），已放在單位主管的待審桌上。</p>`);
+    plan = null; showIO(`<p class="okline">${ic('ok')}已匯入 ${made.length} 件（${cars(made)} 輛車），已列入單位主管待審文件。</p>`);
     renderFind(); $('#findbody').scrollTop = 0; $('#find-q').focus({ preventScroll: true });
   }
   else if (b.dataset.take) { const id = b.dataset.take; closeFind(); openSheet(queue().find((r) => r.id === id)); }
