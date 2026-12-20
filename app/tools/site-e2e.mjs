@@ -34,6 +34,30 @@ try {
   await click('#btn-submit');
   check('form: sending it empty marks every missing field and goes to the first one', (await js(`document.activeElement.id`)) === 'f-unit' && (await text('#form-err')).includes('個欄位需要修正') && (await errOf('#f-unit')) !== '' && (await text('#err-campus')) !== '' && (await errOf('#g-0-plate')) !== '' && (await js(`UTP.store.mine('music-office').length`)) === 0);
   await shot('s02-form-errors.jpg');
+
+  // ---- time fields: a list of times in place of the browser's own picker ----
+  const times = () => js(`(() => { const p = document.querySelector('.timepop'); if (!p) return null; const o = [...p.children], top = p.getBoundingClientRect().top; return { n: o.length, first: o[0].textContent, last: o.at(-1).dataset.t, top: o.find((b) => b.getBoundingClientRect().top >= top).dataset.t, sel: p.querySelector('[aria-selected=true]')?.dataset.t || '', held: document.activeElement.dataset.t || '' }; })()`);
+  const press = (key) => js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true }))`);
+  const shut = () => js(`!document.querySelector('.timepop') && document.activeElement.id`);
+  await click('#g-0-from'); let t = await times();
+  check('time: the field opens the whole day in half hours, starting at 08:00', !!t && t.n === 48 && t.first === '00:00' && t.last === '23:30' && t.top === '08:00' && t.sel === '' && (await js(`document.getElementById('g-0-from').getAttribute('aria-expanded')`)) === 'true', JSON.stringify(t));
+  await click('.timepop [data-t="09:30"]');
+  check('time: one click fills the field, closes the list and clears the error', (await shut()) === 'g-0-from' && (await js(`(() => { const el = document.getElementById('g-0-from'); return el.value === '09:30' && el.parentNode.querySelector('.datev').textContent === '09:30' && el.getAttribute('aria-expanded') === 'false'; })()`)) && (await errOf('#g-0-from')) === '');
+  await click('#g-0-to'); t = await times();
+  check('time: the leaving time lists only what comes after the entering time, each with the length of the stay', !!t && t.first === '10:0030 分' && t.n === 28 && (await text('.timepop [data-t="12:00"] small')) === '2 小時 30 分', JSON.stringify(t));
+  await js(`document.getElementById('g-0-to').scrollIntoView({ block: 'center' })`); await sleep(150); await shot('s02b-time-list.jpg');
+  await press('ArrowDown'); await press('ArrowDown'); await press('End'); await press('Home'); await press('PageDown');
+  check('time: the arrow keys walk the list', (await times()).held === '13:00');
+  await js(`document.activeElement.click()`);
+  check('time: the choice is kept and shown in the middle of the list when it opens again', (await shut()) === 'g-0-to' && (await js(`document.getElementById('g-0-to').value`)) === '13:00' && (await press(' '), t = await times(), t.sel === '13:00' && t.held === '13:00' && await js(`(() => { const p = document.querySelector('.timepop').getBoundingClientRect(), b = document.activeElement.getBoundingClientRect(); return Math.abs(p.top + p.height / 2 - b.top - b.height / 2) < 2; })()`)), JSON.stringify(t));
+  await press('Escape');
+  check('time: Escape closes the list and leaves the time alone', (await shut()) === 'g-0-to' && (await js(`document.getElementById('g-0-to').value`)) === '13:00');
+  await js(`document.getElementById('g-0-from').focus()`); for (const d of '1315') await press(d);
+  check('time: digits typed on the field set any minute, and the leaving time counts from it', (await js(`document.getElementById('g-0-from').value`)) === '13:15' && (await click('#g-0-to'), t = await times(), t.first === '13:3015 分' && t.sel === ''), JSON.stringify(t));
+  await press('Escape'); await click('#g-0-overnight'); await click('#g-0-to'); t = await times();
+  check('time: a car that leaves the next day gets the whole day to choose from', t.n === 48 && t.first === '00:00' && t.sel === '13:00', JSON.stringify(t));
+  await press('Escape'); await click('#g-0-overnight'); await press('Backspace');
+  check('time: Backspace on the field empties it, and a value that is not a time is refused as type=time did', (await js(`(() => { const a = document.getElementById('g-0-overnight'), el = document.getElementById('g-0-to'); a.focus(); el.focus(); el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })); const cleared = el.value === '' && el.parentNode.querySelector('.datev').textContent === '選擇時間'; el.value = '25:00'; const bad = el.value; el.value = '7:5'; return cleared && bad === '' && el.value === ''; })()`)));
   const MIN = await js(`UTP.minDate()`);
   const today = await js(`UTP.ymd(new Date())`);
   await setVal('#f-unit', '音樂學系'); await setVal('#f-applicant', '林助教'); await setVal('#f-email', 'lin@utaipei.edu.tw');

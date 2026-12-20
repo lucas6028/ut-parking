@@ -25,6 +25,7 @@ npx serve .        # 或 python -m http.server
 
 - `assets/core.js`：所有頁面共用。工作天與國定假日、欄位規則、申請紀錄（送出／核章／退回／重送／撤回）、登入狀態、選單與簽核進度的 HTML。
 - 日期欄位：`core.js` 會把頁面上每個 `<input type="date">` 換成自己的月曆（不能選的日子變灰、國定假日有標記、多日活動顯示成一段）。欄位的 `id`、`yyyy-mm-dd` 的值和 `input` 事件都不變；結束日期用 `data-from="<開始欄位 id>"` 指向開始日期。
+- 時間欄位：同樣由 `core.js` 把每個 `<input type="time">` 換成自己的清單，每半小時一個時間，點一下就選好；在欄位上直接打數字（例如 `1315`）可以填任何一分鐘。欄位的 `id`、`HH:MM` 的值和 `input` 事件都不變。離開時間用 `data-from="<進入時間欄位 id>"` 指向進入時間，清單就只列出比它晚的時間，並在旁邊標出停留多久；`data-overnight="<核取方塊 id>"` 指向「隔天才離開」，勾選時清單恢復成一整天。間隔寫在 `timePicker` 的 `STEP`。
 - `assets/site.css`：共用樣式。各頁自己的樣式與程式在 `assets/<頁名>.css|js`。
 - `data/boai-data.js`：博愛校區地圖資料，由 `tools/extract_boai.py` 從 `../campus3d` 產生。
 - 開車申請的終點是公誠樓東南角的停車場入口。地圖資料在那裡只有一個入口點（OpenStreetMap 的 `parking_entrance`，指地下或立體停車場的出入口），沒有停車場的範圍；入口的坡道、擋土牆、雨遮和柵欄都是示意，位置寫在 `assets/apply.js` 的 `GARAGE`。坡道上和車道旁的樹會讓開。
