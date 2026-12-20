@@ -317,16 +317,15 @@ const GARAGE = { x0: 106.5, x1: 110.5, top: -55.2, mouth: -47, end: -43, h: 3.6,
   [...B.buildings].sort((a, b) => b.c[1] - a.c[1]).forEach((b) => {
     const tone = b.campus ? campusTones[ci++ % campusTones.length] : tones[Math.floor(r() * tones.length)], s = leanOf(b), o = b.o, ccw = area2(o) > 0;
     S('path', { d: poly(o) + 'Z', fill: 'rgba(30,45,38,.17)', transform: `translate(${(Math.min(b.h, 30) * 0.2 * U).toFixed(1)} ${(Math.min(b.h, 30) * 0.12 * U).toFixed(1)})` }, shadows);
-    const floors = Math.max(1, Math.round(b.h / 3.6)), fs = s / floors; let wall = '', wins = '';
+    const floors = Math.max(1, Math.round(b.h / 3.6)), fs = s / floors, pLit = (b.campus ? 0.3 : 0.15) + rLit() * 0.3; let wall = '', wins = '';   // pLit: the share of this building's rooms with a light on at night
     if (s > 0.3) for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const a = o[j], c = o[i], dx = c[0] - a[0], L = Math.hypot(dx, c[1] - a[1]);
       if ((ccw ? dx : -dx) <= 0.05 || L < 0.5) continue;                       // only walls that face south are visible
       wall += poly([a, c, [c[0], c[1] + s], [a[0], a[1] + s]]) + 'Z';
       const cols = Math.floor(L / 3.2); if (fs * U < 4.5 || cols < 1) continue;
       for (let f = 0; f < floors; f++) for (let k = 0; k < cols; k++) { const t0 = (k + 0.22) / cols, t1 = (k + 0.78) / cols, v0 = (f + 0.25) * fs, v1 = (f + 0.78) * fs, P = (t, v) => [a[0] + dx * t, a[1] + (c[1] - a[1]) * t + v];
-        wins += poly([P(t0, v0), P(t1, v0), P(t1, v1), P(t0, v1)]) + 'Z'; } }
+        const win = poly([P(t0, v0), P(t1, v0), P(t1, v1), P(t0, v1)]) + 'Z'; wins += win; if (rLit() < pLit) litWins += win; } }
     if (wall) S('path', { d: wall, fill: shade(tone, 0.8), stroke: shade(tone, 0.68), 'stroke-width': 1 }, bld);
     if (wins) S('path', { d: wins, fill: b.campus ? 'rgba(38,58,78,.62)' : 'rgba(50,62,74,.4)' }, bld);
-    if (wins && rLit() < (b.campus ? 0.8 : 0.55)) litWins += wins;
     const roof = o.map(([x, y]) => [x, y + s]);
     S('path', { d: poly(roof) + 'Z', fill: tone, stroke: shade(tone, 1.09), 'stroke-width': 2.4, 'stroke-linejoin': 'round' }, bld);
     const labelAt = ROOFS[b.n] ? ROOFS[b.n](b, s, tone) : [b.c[0], b.c[1] + s];
@@ -350,7 +349,7 @@ const GARAGE = { x0: 106.5, x1: 110.5, top: -55.2, mouth: -47, end: -43, h: 3.6,
     let seams = ''; for (let x = a + 1.2; x < b - 0.6; x += 1.2) seams += poly([[x, mouth + s + 0.25], [x, end + s - 0.25]]);
     S('path', { d: seams, fill: 'none', stroke: 'rgba(60,70,80,.16)', 'stroke-width': 1 }, bld); }
 
-  // night: one dark wash over the ground, buildings and trees, then lit windows on top (labels and signs stay readable)
+  // night: one dark wash over the ground, buildings and trees, then the windows of the rooms with a light on (labels and signs stay readable)
   rect(nightShade, -6000, -6000, 12000, 12000, 'rgba(10,18,42,.62)');
   if (litWins) S('path', { d: litWins, fill: '#ffd36b', opacity: 0.85 }, nightGlow);
   // the car park entrance is lit: light spilling out of the mouth, and a row of lamps on each retaining wall
