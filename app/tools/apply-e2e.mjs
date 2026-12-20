@@ -218,23 +218,97 @@ try {
   check('live status: a return made at the reviewer\'s desk shows on the done card with the reason and a way to fix it', await js(`(() => { const t = document.getElementById('done-chain'); return t.textContent.includes('請補活動公文') && t.querySelector('.chain .stop') && t.querySelector('a[href^="form.html?edit="]'); })()`));
   await js(`UTP.session.signOut()`);
 
-  // phone-sized viewport
+  // phone-sized viewport: one step at a time under the map strip, moved by the buttons; nothing drives by scrolling
+  const rest = async () => { const ok = await until(`!__poc.driving && Math.abs(__poc.cur - __poc.target) < 1`, 15000); await sleep(450); return ok; };   // the drive, then the sheets' slide
+  const sheet = (id) => js(`(() => { const s = document.getElementById('s-${id}'), r = s.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, pos: s.dataset.pos, shown: getComputedStyle(s).visibility === 'visible' }; })()`);
+  const carBottom = () => js(`document.querySelector('#world > g:last-child').getBoundingClientRect().bottom`);
+  const topAt = (sel) => js(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(), el = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return el.closest('.step') ? 'sheet' : el.closest('.viewtools') ? 'tools' : el.id || el.tagName; })()`);
   await viewport(390, 800, true); await load();
-  check('mobile: no horizontal scroll', await js(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`));
+  check('phone: the page itself does not scroll, sideways or down', await js(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && document.documentElement.scrollHeight <= innerHeight + 1`), await js(`document.documentElement.scrollHeight + ' / ' + innerHeight`));
+  { const h = await sheet('hero'), l = await sheet('login'), strip = 0.34 * 800;
+    check('phone: the opening step is a sheet standing on the bottom of the screen, under the map strip with the car, the map buttons and the scale bar; the next step waits off-screen', h.pos === 'cur' && h.shown && near(h.b, 800, 1) && h.t >= strip - 1 && near(h.l, 0, 1) && near(h.r, 390, 1) && (await carBottom()) <= strip && await js(`document.querySelector('.viewtools').getBoundingClientRect().bottom <= ${strip} && document.getElementById('scalebar').getBoundingClientRect().bottom <= ${strip}`) && l.pos === 'after' && !l.shown && l.l >= 390, JSON.stringify([h, l]));
+    check('phone: nothing on the page says to scroll', await js(`getComputedStyle(document.getElementById('pill')).display === 'none' && [...document.querySelectorAll('.scroll-only')].every((el) => getComputedStyle(el).display === 'none') && !document.getElementById('s-hero').innerText.includes('捲動')`)); }
   await shot('10-mobile-hero.jpg');
   await click('#btn-car');
   check('mobile: the swatches open below the button and fit the screen', await js(`(() => { const p = document.getElementById('car-colours').getBoundingClientRect(), b = document.getElementById('btn-car').getBoundingClientRect(); return p.width > 0 && p.top >= b.bottom && p.left >= 0 && p.right <= innerWidth; })()`), await js(`JSON.stringify(document.getElementById('car-colours').getBoundingClientRect())`));
   await shot('10b-mobile-car-colours.jpg');
   await click('#btn-car');
-  await bottom();
-  check('mobile: car stops at barrier', near(await js(`__poc.cur`), P.STN.login), String(await js(`__poc.cur`)));
-  const vis = await js(`(() => { const c = document.querySelector('#world > g:last-child').getBoundingClientRect(), k = document.querySelector('#s-login .card').getBoundingClientRect(); return [Math.round(c.bottom), Math.round(k.top)]; })()`);
-  check('mobile: car is visible above the card', vis[0] <= vis[1], vis.join(' vs '));
+  const tStart = Date.now();
+  await click('[data-nav=start]');
+  check('phone: 開始 puts the next step in view and sets the car off at once', await js(`__poc.step === 'login' && __poc.driving && scrollY === 0`));
+  await sleep(450);
+  { const h = await sheet('hero'), l = await sheet('login');
+    check('phone: the sheets swap sideways, the old one out to the left, while the car is still driving', l.pos === 'cur' && l.shown && near(l.l, 0, 1) && h.pos === 'before' && h.r <= 0 && await js(`__poc.driving`), JSON.stringify([h, l])); }
+  check('phone: the car arrives at the gate, at the same pace as a scrolled drive (1.2–3.2 s)', (await rest()) && near(await js(`__poc.cur`), P.STN.login) && Date.now() - tStart >= 1200 && Date.now() - tStart < 5000, `${await js(`__poc.cur`)} after ${Date.now() - tStart} ms`);
+  { const l = await sheet('login');
+    check('phone: car in view above the sheet, the step\'s buttons in view inside it', (await carBottom()) <= l.t && await js(`(() => { const b = document.querySelector('#s-login [data-nav=prev]').getBoundingClientRect(); return b.top >= ${l.t} && b.bottom <= innerHeight; })()`), `${await carBottom()} vs ${l.t}`); }
+  check('phone: the gate holds: without signing in there is no way on', (await secs()) === 'hero,login' && await js(`document.querySelector('#s-login [data-nav=next]').hidden && __poc.barrier === 0`));
   await shot('11-mobile-login.jpg');
+  await click('#s-login [data-nav=prev]'); await rest();
+  check('phone: 上一步 brings the previous sheet back from the left and the car back to its stop', near(await js(`__poc.cur`), P.STN.hero) && (await sheet('hero')).pos === 'cur' && (await sheet('login')).pos === 'after', String(await js(`__poc.cur`)));
+  await click('[data-nav=start]'); await rest();
   await setVal('#f-account', 'a'); await setVal('#f-password', 'b'); await js(`document.getElementById('btn-login').click()`);
-  await js(`document.getElementById('btn-search').click()`); await settle(); await sleep(300);
-  check('mobile: search route reachable by tapping', near(await js(`__poc.cur`), P.total.search), JSON.stringify(await js(`({ cur: __poc.cur, tgt: __poc.target, y: scrollY, max: document.documentElement.scrollHeight - innerHeight, k: __poc.knots().slice(-1), secs: [...document.querySelectorAll('.step')].map(s => s.dataset.id).join() })`)));
+  check('phone: signed in, the way on is the 進入校園 button, and the welcome line says so', await js(`(() => { const n = document.querySelector('#s-login [data-nav=next]'), r = n.getBoundingClientRect(); return !n.hidden && r.bottom <= innerHeight && r.height >= 44 && document.getElementById('login-ok').innerText.includes('進入校園') && !document.getElementById('login-ok').innerText.includes('捲動'); })()`), await js(`document.getElementById('login-ok').innerText`));
+  await click('#s-login [data-nav=next]'); await rest();
+  check('phone: car waits at the fork', near(await js(`__poc.cur`), P.STN.choose) && await js(`__poc.step === 'choose'`));
+  await js(`document.getElementById('btn-search').click()`); await rest();
+  check('mobile: search route reachable by tapping', near(await js(`__poc.cur`), P.total.search) && await js(`__poc.step === 'search'`), JSON.stringify(await js(`({ cur: __poc.cur, tgt: __poc.target, step: __poc.step, secs: [...document.querySelectorAll('.step')].map(s => s.dataset.id).join() })`)));
   await shot('12-mobile-search.jpg');
+
+  // a small phone, used by touch: every step is taller than the room under the map there
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await viewport(360, 640, true); await load();
+  const strip = 0.34 * 640;
+  check('small phone: still signed in; the scale bar is 10 m long and sits in the map strip beside the buttons', (await secs()) === 'hero,login,choose' && await js(`(() => { const box = (s) => document.querySelector(s).getBoundingClientRect(), s = box('#scalebar'), t = box('.viewtools'); return document.querySelector('#scalebar .len').textContent === '10 m' && Math.abs(box('#scalebar .bar').width - 10 * 12 * innerHeight / 1430) < 1.5 && s.left >= t.right && s.right <= innerWidth && s.bottom <= ${strip}; })()`), await js(`JSON.stringify(document.querySelector('#scalebar').getBoundingClientRect())`));
+  await click('[data-nav=start]'); await rest(); await click('#s-login [data-nav=next]'); await rest();
+  await click('#btn-car');
+  check('small phone: the colour panel opens over the sheet', await js(`(() => { const r = document.getElementById('car-colours').getBoundingClientRect(), k = document.getElementById('s-choose').getBoundingClientRect(); return r.bottom > k.top && !!document.elementFromPoint(r.left + 20, r.bottom - 6).closest('#car-colours'); })()`));
+  await click('#btn-apply');
+  check('small phone: moving on puts the colour panel away', await js(`document.getElementById('car-colours').hidden`));
+  check('small phone: arriving at a step leaves the fields alone, so the on-screen keyboard stays down until one is tapped', await js(`matchMedia('(hover: none) and (pointer: coarse)').matches && !document.activeElement.matches('input')`), await js(`document.activeElement.id || document.activeElement.tagName`));
+  await rest();
+  check('small phone: car at the step, in view above its sheet', near(await js(`__poc.cur`), P.STN.unit) && (await carBottom()) <= (await sheet('unit')).t);
+  await setVal('#f-unit', '體育學系'); await setVal('#f-applicant', '王小明'); await setVal('#f-email', 'wang@utaipei.edu.tw');
+  await js(`document.activeElement.blur()`); await click('#s-unit [data-nav=next]'); await rest();
+  await js(`document.getElementById('campus-boai').click()`); await setVal('#f-date', P.MIN); await setVal('#f-event', '研討會');
+  await js(`document.activeElement.blur()`); await click('#s-event [data-nav=next]'); await rest();
+  await setVal('#g-0-plate', 'ABC-1234'); await setVal('#g-0-name', '陳教授'); await setVal('#g-0-phone', '0912345678'); await setVal('#g-0-from', '13:00'); await setVal('#g-0-to', '17:00');
+  await js(`document.activeElement.blur(); document.getElementById('btn-add').click(); document.activeElement.blur()`); await sleep(200);
+  const tall = () => js(`(() => { const s = document.getElementById('s-guests'), r = s.getBoundingClientRect(), n = s.querySelector('[data-nav=next]').getBoundingClientRect(), last = s.querySelector('#g-1-to').getBoundingClientRect();
+    return { step: __poc.step, top: r.top, bottom: r.bottom, room: s.scrollHeight - s.clientHeight, at: s.scrollTop, navTop: n.top, navBottom: n.bottom, lastBottom: last.bottom, y: scrollY, cur: __poc.cur }; })()`);
+  { const a = await tall();
+    check('small phone: a step taller than the room under the map stays under the strip and scrolls inside its own sheet; the car and the page stay put', a.step === 'guests' && a.top >= strip - 1 && near(a.bottom, 640, 1) && a.room > 200 && a.y === 0 && near(a.cur, P.STN.guests), JSON.stringify(a));
+    check('small phone: the map buttons stay clear of the sheet', (await topAt('#btn-night')) === 'tools' && (await carBottom()) <= a.top, await topAt('#btn-night'));
+    check('small phone: 上一步 / 下一步 are in view before any scrolling', a.navTop >= a.top && a.navBottom <= 640 && a.lastBottom > 640, JSON.stringify(a));
+    await shot('13-small-phone-guests.jpg');
+    await js(`(() => { const s = document.getElementById('s-guests'); s.scrollTop = s.scrollHeight; })()`); await sleep(300);
+    const b = await tall();
+    check('small phone: scrolled to the end of the sheet, the last field is above the buttons, and nothing else has moved', b.at > 200 && b.lastBottom <= b.navTop && b.navBottom <= 640 && b.top === a.top && b.y === 0 && b.cur === a.cur, JSON.stringify(b)); }
+  check('small phone: nothing in the step is wider than the screen', await js(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && [...document.querySelectorAll('#s-guests input, #s-guests button, #s-guests .guest')].every((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })`));
+  check('small phone: every button on the sheets is at least 44 px tall', await js(`[...document.querySelectorAll('#flow button, #flow a.btn')].filter((b) => b.offsetWidth > 0).every((b) => b.offsetHeight >= 44)`), await js(`[...document.querySelectorAll('#flow button, #flow a.btn')].filter((b) => b.offsetWidth > 0 && b.offsetHeight < 44).map((b) => b.textContent.trim() + ' ' + b.offsetHeight).join(', ')`));
+  check('small phone: only the step in view can be reached; the others are inert', await js(`[...document.querySelectorAll('.step')].every((s) => s.inert === (s.dataset.id !== 'guests'))`));
+  await click('#s-guests [data-nav=next]'); await sleep(200);
+  check('small phone: 下一步 with a car still empty stays on the step and says what is missing', await js(`__poc.step === 'guests' && !__poc.driving && document.querySelector('#s-guests input[aria-invalid=true]') !== null`));
+  await js(`document.activeElement.blur()`);
+  await setVal('#g-1-plate', '1234-XY'); await setVal('#g-1-name', '林委員'); await setVal('#g-1-phone', '0987-654-321'); await setVal('#g-1-from', '09:00'); await setVal('#g-1-to', '11:30');
+  await js(`document.activeElement.blur()`); await click('#s-guests [data-nav=next]'); await rest();
+  check('small phone: the confirm step opens at its top with the car at the car park entrance', near(await js(`__poc.cur`), P.STN.confirm) && await js(`__poc.step === 'confirm' && document.getElementById('s-confirm').scrollTop === 0 && document.getElementById('summary').innerText.includes('1234-XY')`));
+  await click('#s-confirm [data-nav=prev]'); await rest();
+  check('small phone: 上一步 returns to the sheet where it was left, not to its top', await js(`__poc.step === 'guests' && document.getElementById('s-guests').scrollTop > 100`) && near(await js(`__poc.cur`), P.STN.guests), String(await js(`document.getElementById('s-guests').scrollTop`)));
+  await click('#s-guests [data-nav=next]'); await rest();
+  check('small phone: and going on again opens the next sheet at its top', await js(`__poc.step === 'confirm' && document.getElementById('s-confirm').scrollTop === 0`));
+  await js(`__poc.setKeyboard(290)`); await sleep(350);
+  check('small phone: with the on-screen keyboard up, the sheet takes the whole screen above it', await js(`(() => { const m = document.getElementById('flow').getBoundingClientRect(); return document.body.classList.contains('kb') && Math.abs(m.top - 68) < 1.5 && Math.abs(m.bottom - (innerHeight - 290)) < 1.5 && document.getElementById('s-confirm').getBoundingClientRect().bottom <= innerHeight - 289; })()`), await js(`JSON.stringify(document.getElementById('flow').getBoundingClientRect())`));
+  await shot('13b-small-phone-keyboard.jpg');
+  await js(`__poc.setKeyboard(0)`); await sleep(350);
+  check('small phone: keyboard down, the map strip is back', await js(`!document.body.classList.contains('kb') && Math.abs(document.getElementById('flow').getBoundingClientRect().top - ${strip}) < 1.5`));
+  await shot('14-small-phone-confirm.jpg');
+  // the same page on a wide screen again (a phone turned, a window widened): the same step, now by scrolling
+  await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  await viewport(1280, 860); await sleep(300); await settle();
+  check('wide again: the same step is in view, the cards are back in one scrolling column, and the car has not moved', near(await js(`__poc.cur`), P.STN.confirm) && await js(`(() => { const k = document.querySelector('#s-confirm .card').getBoundingClientRect(); return scrollY > 1000 && k.top >= 0 && k.top < innerHeight / 2 && !document.querySelector('.step[data-pos]') && [...document.querySelectorAll('.step')].every((s) => !s.inert); })()`), `${await js(`__poc.cur`)} y=${await js(`scrollY`)}`);
+  await viewport(360, 640, true); await sleep(400);
+  check('narrow again: back to one step at a time, on the same step', await js(`__poc.step === 'confirm' && scrollY === 0 && document.getElementById('s-confirm').dataset.pos === 'cur'`) && near(await js(`__poc.cur`), P.STN.confirm));
 
   results.push(`INFO scroll-to-end: the page had grown after the first jump ${rescrolls} time(s) in this run`);
   await finish();
