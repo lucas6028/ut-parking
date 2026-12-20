@@ -72,6 +72,14 @@ const blob = (p, x, y, rad, tone, rot = 0) => {
 };
 const SHEET_W = 330, SHEET_D = 460, SHEET_Z = 380, GAP = 7, BOARD = 7;      // BOARD: thickness of the clipboard under each pile
 let TRAY = 330, PILE = 0, dyn = {};      // TRAY: how far each pile lies to the side of the chair; PILE: how far back
+// The other things on the desk and the wall answer a click with a small movement of their own (the mug is lifted, the
+// stamp is inked, a pinned note swings). They are not controls: nothing about an application depends on them, so they
+// stay out of the tab order and hidden from screen readers, and they keep still when reduced motion is asked for.
+// play() runs one movement on a part (origin: the scene point it turns about); toy() starts it on a click, unless the
+// last one is still running.
+const play = (el, frames, duration, origin, easing = 'ease-in-out') => { if (origin) el.style.transformOrigin = `${origin[0]}px ${origin[1]}px`; return el.animate(frames.map((transform) => ({ transform })), { duration, easing }); };
+function toy(hit, run) { let a = null; hit.classList.add('toy'); hit.addEventListener('click', () => { if (reduceMotion || a?.playState === 'running') return; a = run(); }); }
+let blindDown = false;      // the roller blind stays where it was left when the desk is drawn again
 
 function buildScene() {
   const narrow = mobileMQ.matches;
@@ -100,7 +108,7 @@ function buildScene() {
   const shadow = (p, X, Z, rad, k = 1) => { const d = disc(X + rad * 0.35, Z - rad * 0.2, 0, rad * 1.5); return S('ellipse', { cx: d.cx, cy: d.cy, rx: d.rx, ry: d.ry * k, fill: SH }, p); };
   const pin = (p, x, y, col) => { S('circle', { cx: x + 1.5, cy: y + 2.5, r: 4.2, fill: 'rgba(0,0,0,.25)' }, p); S('circle', { cx: x, cy: y, r: 4.2, fill: col }, p); S('circle', { cx: x - 1.3, cy: y - 1.3, r: 1.4, fill: 'rgba(255,255,255,.7)' }, p); };
   // a sheet pinned to a board: hangs a few degrees off square and throws a small shadow
-  const note = (p, x, y, w, h, fill, rot, pinCol) => { const n = S('g', { transform: `rotate(${rot} ${x + w / 2} ${y})` }, p); rect(n, x + 2, y + 3, w, h, 'rgba(30,25,10,.25)', 1); rect(n, x, y, w, h, fill, 1); n.pin = () => pin(n, x + w / 2, y + 5, pinCol); return n; };
+  const note = (p, x, y, w, h, fill, rot, pinCol) => { const n = S('g', { transform: `rotate(${rot} ${x + w / 2} ${y})` }, p); rect(n, x + 2, y + 3, w, h, 'rgba(30,25,10,.25)', 1); rect(n, x, y, w, h, fill, 1); n.pin = () => pin(n, x + w / 2, y + 5, pinCol); toy(n, () => play(n, [0, 10, -7, 4, -2, 0].map((d) => `rotate(${rot + d}deg)`), 1000, [x + w / 2, y])); return n; };
   const lines = (p, x, y, w, n, gap = 7, col = 'rgba(20,27,43,.3)') => { let d = ''; for (let i = 0; i < n; i++) d += `M${x} ${y + i * gap}h${i === n - 1 ? w * 0.6 : w}`; S('path', { d, stroke: col, 'stroke-width': 1.6, 'stroke-linecap': 'round' }, p); };
 
   // Behind the desk is the office itself: its wall, and the window onto the university.
@@ -142,10 +150,13 @@ function buildScene() {
       poly(v, [[x, y], [x + W, y], [x + W, gy0], [gx, gy0]], '#bcc3ce');
       poly(v, [[x, y + H], [gx, gy1], [x + W, gy1], [x + W, y + H]], '#f7f7f4');
       // roller blind, drawn a third of the way down, and its cord
-      rect(v, gx, y + 40, W, 12, grad('blindsh', [[0, '#28323f', 0.22], [1, '#28323f', 0]]));
-      rect(v, gx - 2, y, W, 36, grad('blind', [[0, '#e4dfd0'], [0.5, '#f6f2e6'], [1, '#ece7d8']])); for (let i = 1; i < 4; i++) rect(v, gx, y + i * 9, W, 1, 'rgba(90,80,50,.1)');
-      rect(v, gx - 2, y + 35, W, 6, '#cfc9b8', 2); rect(v, gx - 2, y + 35, W, 2, 'rgba(255,255,255,.5)', 1);
-      S('path', { d: `M${x + W - 26} ${y + 41}V${y + 118}`, stroke: '#a9a393', 'stroke-width': 1.6 }, v); S('circle', { cx: x + W - 26, cy: y + 121, r: 3.5, fill: '#f3f1ea', stroke: '#a9a393' }, v);
+      // (a click on the window pulls it further down, or lets it up again: the cloth goes on above the frame, out of sight)
+      const bl = S('g', { class: blindDown ? 'blind down' : 'blind' }, v);
+      rect(bl, gx, y + 40, W, 12, grad('blindsh', [[0, '#28323f', 0.22], [1, '#28323f', 0]]));
+      rect(bl, gx - 2, y - 144, W, 180, '#efeadc'); rect(bl, gx - 2, y, W, 36, grad('blind', [[0, '#e4dfd0'], [0.5, '#f6f2e6'], [1, '#ece7d8']])); for (let i = -15; i < 4; i++) rect(bl, gx, y + i * 9, W, 1, 'rgba(90,80,50,.1)');
+      rect(bl, gx - 2, y + 35, W, 6, '#cfc9b8', 2); rect(bl, gx - 2, y + 35, W, 2, 'rgba(255,255,255,.5)', 1);
+      S('path', { d: `M${x + W - 26} ${y + 41}V${y + 118}`, stroke: '#a9a393', 'stroke-width': 1.6 }, bl); S('circle', { cx: x + W - 26, cy: y + 121, r: 3.5, fill: '#f3f1ea', stroke: '#a9a393' }, bl);
+      w.classList.add('toy'); w.addEventListener('click', () => bl.classList.toggle('down', blindDown = !blindDown));
       // casing edge and the sill board that sticks out below
       rect(w, x, y, W, H, 'none', 0, { stroke: 'rgba(40,50,70,.22)', 'stroke-width': 1.2 });
       rect(w, x - 26, y + H + 34, W + 56, 10, WALLSH, 3, SOFT); poly(w, [[x - 15, y + H + 15], [x + W + 15, y + H + 15], [x + W + 26, y + H + 25], [x - 26, y + H + 25]], '#fbfaf5'); rect(w, x - 26, y + H + 25, W + 52, 9, '#dcd8cc', 2); }
@@ -185,10 +196,11 @@ function buildScene() {
     S('path', { d: 'M758 89A51 51 0 0 1 829 76', fill: 'none', stroke: 'rgba(255,255,255,.4)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }, c);      // light on the rim
     S('circle', { cx: 800, cy: 118, r: 49, fill: 'none', stroke: 'rgba(20,27,43,.1)', 'stroke-width': 3 }, c);
     for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; S('path', { d: `M${800 + Math.sin(a) * 40} ${118 - Math.cos(a) * 40}L${800 + Math.sin(a) * 45} ${118 - Math.cos(a) * 45}`, stroke: '#141b2b', 'stroke-width': i % 3 ? 2 : 4, 'stroke-linecap': 'round' }, c); }
-    const hands = S('g', { transform: 'translate(2 3)', stroke: 'rgba(20,27,43,.18)', 'stroke-linecap': 'round' }, c);      // the hands stand off the face
+    const turn = S('g', {}, c), hands = S('g', { transform: 'translate(2 3)', stroke: 'rgba(20,27,43,.18)', 'stroke-linecap': 'round' }, turn);      // the hands stand off the face
     dyn.hourS = S('path', { d: 'M800 118V92', 'stroke-width': 5 }, hands); dyn.minS = S('path', { d: 'M800 118V82', 'stroke-width': 3 }, hands);
-    dyn.hour = S('path', { d: 'M800 118V92', stroke: '#141b2b', 'stroke-width': 5, 'stroke-linecap': 'round' }, c);
-    dyn.min = S('path', { d: 'M800 118V82', stroke: '#141b2b', 'stroke-width': 3, 'stroke-linecap': 'round' }, c);
+    dyn.hour = S('path', { d: 'M800 118V92', stroke: '#141b2b', 'stroke-width': 5, 'stroke-linecap': 'round' }, turn);
+    dyn.min = S('path', { d: 'M800 118V82', stroke: '#141b2b', 'stroke-width': 3, 'stroke-linecap': 'round' }, turn);
+    toy(c, () => play(turn, ['rotate(0deg)', 'rotate(360deg)'], 1300, [800, 118], 'cubic-bezier(.5, 0, .2, 1)'));      // a click: the hands go once round and are back at the time
     S('circle', { cx: 800, cy: 118, r: 4, fill: '#e8553d' }, c);
     S('path', { d: 'M768 96A40 40 0 0 1 806 78', fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: 0.5 }, c); }
 
@@ -218,23 +230,26 @@ function buildScene() {
   // lever-arch files standing at the back of the desk (on a phone the mug stands there)
   if (!narrow) { const c = g(), Z0 = 1010, Z1 = 1150, s = sc(Z0);
     quad(c, -800, -590, Z0 - 30, Z1, 'rgba(60,40,10,.3)', SOFT);
-    [['#2f5fa5', 226], ['#3f8f6e', 214], ['#5b6472', 226]].forEach(([col, H], i) => { const X0 = -800 + i * 60, X1 = X0 + 58;
-      box(c, X0, X1, Z0, Z1, 0, H, { top: '#f4f1e6', front: grad('file' + i, [[0, shade(col, 1.12)], [1, shade(col, 0.82)]], ACROSS), side: shade(col, 0.62) });
-      quad(c, X0, X0 + 7, Z0, Z1, col, {}, H); quad(c, X1 - 7, X1, Z0, Z1, col, {}, H);
+    [['#2f5fa5', 226], ['#3f8f6e', 214], ['#5b6472', 226]].forEach(([col, H], i) => { const X0 = -800 + i * 60, X1 = X0 + 58, f = S('g', {}, c);
+      box(f, X0, X1, Z0, Z1, 0, H, { top: '#f4f1e6', front: grad('file' + i, [[0, shade(col, 1.12)], [1, shade(col, 0.82)]], ACROSS), side: shade(col, 0.62) });
+      quad(f, X0, X0 + 7, Z0, Z1, col, {}, H); quad(f, X1 - 7, X1, Z0, Z1, col, {}, H);
       const [lx, ly] = P(X0 + 29, Z0, H * 0.84), [hx, hy] = P(X0 + 29, Z0, H * 0.2);
-      rect(c, lx - 18 * s, ly, 36 * s, 86 * s, '#fffdf7', 1.5, { stroke: 'rgba(0,0,0,.15)' }); lines(c, lx - 11 * s, ly + 9, 22 * s, 3, 8);
-      S('circle', { cx: hx, cy: hy, r: 11 * s, fill: shade(col, 0.5) }, c); S('circle', { cx: hx, cy: hy, r: 11 * s, fill: 'none', stroke: '#d9dde0', 'stroke-width': 1.6 }, c); }); }
+      rect(f, lx - 18 * s, ly, 36 * s, 86 * s, '#fffdf7', 1.5, { stroke: 'rgba(0,0,0,.15)' }); lines(f, lx - 11 * s, ly + 9, 22 * s, 3, 8);
+      S('circle', { cx: hx, cy: hy, r: 11 * s, fill: shade(col, 0.5) }, f); S('circle', { cx: hx, cy: hy, r: 11 * s, fill: 'none', stroke: '#d9dde0', 'stroke-width': 1.6 }, f);
+      toy(f, () => play(f, ['none', 'translateY(-20px)', 'translateY(-20px)', 'none'], 900)); }); }      // a click: the file is pulled up by its ring and let back
 
   // pen cup and plant at the back of the desk
   { const c = g(), X = -950, Z = 1000;
     shadow(c, X, Z, 42);
     const t = cyl(c, X, Z, 40, 0, 96, round('#013893'), '#0a3f9c');
     S('ellipse', { cx: t.cx, cy: t.cy + 1, rx: t.rx * 0.86, ry: t.ry * 0.82, fill: '#00173f' }, c);
+    const pens = S('g', {}, c);
     for (const [dx, lean, len, col, cap] of [[-10, -9, 50, '#e8553d', '#fff'], [-2, 2, 60, '#141b2b', '#9aa3a8'], [7, 10, 46, '#4a7fb5', '#fff'], [12, 16, 54, '#e9b949', '#f3d9b0']]) {
       const x0 = t.cx + dx, y0 = t.cy + 2, x1 = x0 + lean, y1 = y0 - len;
-      S('path', { d: `M${x0} ${y0}L${x1} ${y1}`, stroke: col, 'stroke-width': 5, 'stroke-linecap': 'round' }, c);
-      S('path', { d: `M${x0 + lean * 0.8} ${y0 - len * 0.8}L${x1} ${y1}`, stroke: cap, 'stroke-width': 5, 'stroke-linecap': 'round' }, c);
-      S('path', { d: `M${x0 - 1.4} ${y0}L${x1 - 1.4} ${y1}`, stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1.2 }, c); }
+      S('path', { d: `M${x0} ${y0}L${x1} ${y1}`, stroke: col, 'stroke-width': 5, 'stroke-linecap': 'round' }, pens);
+      S('path', { d: `M${x0 + lean * 0.8} ${y0 - len * 0.8}L${x1} ${y1}`, stroke: cap, 'stroke-width': 5, 'stroke-linecap': 'round' }, pens);
+      S('path', { d: `M${x0 - 1.4} ${y0}L${x1 - 1.4} ${y1}`, stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1.2 }, pens); }
+    toy(c, () => play(pens, ['none', 'rotate(8deg)', 'rotate(-7deg)', 'rotate(4deg)', 'rotate(-2deg)', 'none'], 700, [t.cx, t.cy + 2]));      // a click: the pens rattle in the cup
     S('path', { d: `M${t.cx - t.rx} ${t.cy}A${t.rx} ${t.ry} 0 0 0 ${t.cx + t.rx} ${t.cy}`, fill: 'none', stroke: '#3a6bc4', 'stroke-width': 2.2 }, c); }      // near rim, in front of the pens
   { const c = g(), X = 640, Z = 1000;
     shadow(c, X, Z, 70);
@@ -243,18 +258,23 @@ function buildScene() {
     const t = cyl(c, X, Z, 66, 98, 114, round('#f6f4ec'), '#fbfaf5');
     S('ellipse', { cx: t.cx, cy: t.cy + 1, rx: t.rx * 0.86, ry: t.ry * 0.8, fill: '#5a4632' }, c);
     const leaves = [[-30, -30, 31, '#5d9d63'], [28, -36, 33, '#6fa863'], [-2, -68, 31, '#83bb72'], [-34, -66, 20, '#6fa863'], [30, -78, 19, '#5d9d63'], [-2, -24, 26, '#9cc28a']];
-    for (const [dx, dy] of leaves) S('path', { d: `M${t.cx} ${t.cy}Q${t.cx + dx * 0.2} ${t.cy + dy * 0.7} ${t.cx + dx} ${t.cy + dy}`, fill: 'none', stroke: '#4f7f4a', 'stroke-width': 3, 'stroke-linecap': 'round' }, c);
-    leaves.forEach(([dx, dy, rad, col], i) => blob(c, t.cx + dx, t.cy + dy, rad, col, i)); }
+    const crown = S('g', {}, c);
+    for (const [dx, dy] of leaves) S('path', { d: `M${t.cx} ${t.cy}Q${t.cx + dx * 0.2} ${t.cy + dy * 0.7} ${t.cx + dx} ${t.cy + dy}`, fill: 'none', stroke: '#4f7f4a', 'stroke-width': 3, 'stroke-linecap': 'round' }, crown);
+    leaves.forEach(([dx, dy, rad, col], i) => blob(crown, t.cx + dx, t.cy + dy, rad, col, i));
+    toy(c, () => play(crown, ['none', 'rotate(6deg)', 'rotate(-4deg)', 'rotate(2.5deg)', 'rotate(-1deg)', 'none'], 1500, [t.cx, t.cy])); }      // a click: the leaves sway
 
   // desk calendar open at today
   { const c = g(), X0 = 810, X1 = 990, now = new Date();
     quad(c, X0 + 10, X1 + 50, 820, 950, 'rgba(60,40,10,.32)', SOFT);
     poly(c, [P(X0, 850), P(X0, 900, 150), P(X0, 950)], '#9aa3a8');
     const face = [P(X0, 850), P(X1, 850), P(X1, 900, 150), P(X0, 900, 150)], [x0, y1] = face[3], [x1] = face[2], y0 = face[0][1], mx = (x0 + x1) / 2;
-    poly(c, face, down('#fffdf7', '#efebdf'), { stroke: 'rgba(0,0,0,.15)' });
-    rect(c, x0, y1, x1 - x0, 19, '#c8402c'); S('text', { x: mx, y: y1 + 14.5, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#fff' }, c).textContent = `${now.getFullYear() - 1911} 年 ${now.getMonth() + 1} 月`;
-    S('text', { x: mx, y: y1 + 56, 'text-anchor': 'middle', 'font-size': 36, fill: '#141b2b' }, c).textContent = now.getDate();
-    S('text', { x: mx, y: y0 - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#5a6478' }, c).textContent = '星期' + '日一二三四五六'[now.getDay()];
+    poly(c, face, '#f1ede1', { stroke: 'rgba(0,0,0,.15)' }); lines(c, x0 + 14, y1 + 34, x1 - x0 - 28, 3, 14, 'rgba(20,27,43,.12)');      // the page under today's
+    const page = S('g', {}, c);
+    poly(page, face, down('#fffdf7', '#efebdf'), { stroke: 'rgba(0,0,0,.15)' });
+    rect(page, x0, y1, x1 - x0, 19, '#c8402c'); S('text', { x: mx, y: y1 + 14.5, 'text-anchor': 'middle', 'font-size': 11.5, fill: '#fff' }, page).textContent = `${now.getFullYear() - 1911} 年 ${now.getMonth() + 1} 月`;
+    S('text', { x: mx, y: y1 + 56, 'text-anchor': 'middle', 'font-size': 36, fill: '#141b2b' }, page).textContent = now.getDate();
+    S('text', { x: mx, y: y0 - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#5a6478' }, page).textContent = '星期' + '日一二三四五六'[now.getDay()];
+    toy(c, () => play(page, ['none', 'scaleY(.1)', 'scaleY(.1)', 'none'], 800, [mx, y1]));      // a click: today's page is lifted on its rings and falls back
     for (let x = x0 + 7; x < x1 - 3; x += 9) S('path', { d: `M${x} ${y1 + 4}v-6`, stroke: '#6b7280', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, c); }
 
   // monitor: an office PC with the parking system open on it (the screen is drawn by drawScreen). It is the third
@@ -284,12 +304,14 @@ function buildScene() {
     poly(n, [P(X1, 800), P(X1, 832, 72), P(X1, 864)], '#001d52');
     poly(n, face, down('#0a3f9c', '#012a70')); poly(n, inset, 'none', { stroke: '#d9b95a', 'stroke-width': 1.2, opacity: 0.85 });
     S('path', { d: `M${face[3].join(' ')}L${face[2].join(' ')}`, stroke: 'rgba(255,255,255,.5)', 'stroke-width': 1.5 }, n);
-    dyn.plate = S('text', { x: (face[0][0] + face[1][0]) / 2, y: (face[0][1] + face[3][1]) / 2 + 7, 'text-anchor': 'middle', 'font-size': 20, fill: '#fff' }, n); }
+    dyn.plate = S('text', { x: (face[0][0] + face[1][0]) / 2, y: (face[0][1] + face[3][1]) / 2 + 7, 'text-anchor': 'middle', 'font-size': 20, fill: '#fff' }, n);
+    toy(n, () => play(n, ['none', 'rotate(-3deg)', 'rotate(2.2deg)', 'rotate(-1.2deg)', 'none'], 520, [(face[0][0] + face[1][0]) / 2, face[0][1]])); }      // a click: it rocks on its base
 
   // a mug of coffee on a cork coaster with a little steam, so someone is at work here
-  { const c = g(), X = narrow ? -640 : -700, Z = narrow ? 700 : 520;
-    shadow(c, X, Z, 62);
-    cyl(c, X, Z, 68, 0, 6, '#a47f52', '#c9a06c');
+  { const spot = g(), X = narrow ? -640 : -700, Z = narrow ? 700 : 520;
+    shadow(spot, X, Z, 62);
+    cyl(spot, X, Z, 68, 0, 6, '#a47f52', '#c9a06c');
+    const c = S('g', {}, spot);      // the mug itself, which a click lifts off the coaster for a sip
     const b = disc(X, Z, 6, 46), t = disc(X, Z, 118, 46), band = [disc(X, Z, 44, 46), disc(X, Z, 62, 46)];
     S('path', { d: `M${t.cx + t.rx - 3} ${t.cy + 14}q27 2 25 23t-27 18`, fill: 'none', stroke: '#d6d2c5', 'stroke-width': 9, 'stroke-linecap': 'round' }, c);
     S('path', { d: `M${t.cx + t.rx - 3} ${t.cy + 13}q25 2 24 22`, fill: 'none', stroke: '#fbfaf5', 'stroke-width': 3, 'stroke-linecap': 'round' }, c);
@@ -300,7 +322,8 @@ function buildScene() {
     S('ellipse', { cx: t.cx, cy: t.cy + 0.5, rx: t.rx * 0.87, ry: t.ry * 0.84, fill: '#d9d4c5' }, c);
     S('ellipse', { cx: t.cx, cy: t.cy + 2.2, rx: t.rx * 0.8, ry: t.ry * 0.68, fill: grad('coffee', [[0, '#7a5435'], [1, '#553722']], ACROSS) }, c);
     S('path', { d: `M${t.cx - t.rx * 0.55} ${t.cy + 1}q${t.rx * 0.2} ${-t.ry * 0.5} ${t.rx * 0.55} ${-t.ry * 0.42}`, fill: 'none', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 1.8, 'stroke-linecap': 'round' }, c);
-    for (const [dx, cls] of [[-8, 'steam'], [9, 'steam b']]) S('path', { class: cls, d: `M${t.cx + dx} ${t.cy - 10}q-7 -10 0 -19t0 -19`, fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, c); }
+    for (const [dx, cls] of [[-8, 'steam'], [9, 'steam b']]) S('path', { class: cls, d: `M${t.cx + dx} ${t.cy - 10}q-7 -10 0 -19t0 -19`, fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 3.5, 'stroke-linecap': 'round' }, c);
+    toy(spot, () => play(c, ['none', 'translate(10px, -44px) rotate(0deg)', 'translate(16px, -52px) rotate(-16deg)', 'translate(16px, -52px) rotate(-16deg)', 'translate(10px, -44px) rotate(0deg)', 'none'], 1700, [t.cx, t.cy])); }
 
   // ink pad and stamp (desktop layout only: on a phone the two piles take the whole desk)
   if (!narrow) {
@@ -310,12 +333,15 @@ function buildScene() {
     quad(s, 572, 688, 192, 298, down('#b5371f', '#d24a33'), {}, 18); quad(s, 572, 688, 286, 298, 'rgba(60,0,0,.28)', {}, 18); quad(s, 572, 582, 192, 298, 'rgba(60,0,0,.2)', {}, 18);      // the pad sits a little below the rim
     const X = 790, Z = 250;
     shadow(s, X, Z, 50);
-    cyl(s, X, Z, 40, 0, 26, round('#c8402c'), '#d9553f');
-    cyl(s, X, Z, 30, 26, 50, round('#7a4e2c'), '#8a5a34');
-    const t = cyl(s, X, Z, 21, 50, 128, round('#a06a3c'), null, 25), [kx, ky] = P(X, Z, 142);
-    S('circle', { cx: kx, cy: ky, r: 31 * sc(Z), fill: grad('knob', [[0, '#c98f5b'], [0.5, '#a06a3c'], [1, '#6f4524']], { cx: 0.35, cy: 0.3, r: 0.75 }) }, s);
-    S('ellipse', { cx: t.cx - t.rx * 0.45, cy: (t.cy + P(X, Z, 60)[1]) / 2, rx: 2, ry: 22, fill: 'rgba(255,255,255,.2)' }, s);
-
+    const st = S('g', {}, s);
+    cyl(st, X, Z, 40, 0, 26, round('#c8402c'), '#d9553f');
+    cyl(st, X, Z, 30, 26, 50, round('#7a4e2c'), '#8a5a34');
+    const t = cyl(st, X, Z, 21, 50, 128, round('#a06a3c'), null, 25), [kx, ky] = P(X, Z, 142);
+    S('circle', { cx: kx, cy: ky, r: 31 * sc(Z), fill: grad('knob', [[0, '#c98f5b'], [0.5, '#a06a3c'], [1, '#6f4524']], { cx: 0.35, cy: 0.3, r: 0.75 }) }, st);
+    S('ellipse', { cx: t.cx - t.rx * 0.45, cy: (t.cy + P(X, Z, 60)[1]) / 2, rx: 2, ry: 22, fill: 'rgba(255,255,255,.2)' }, st);
+    // a click on either: the stamp is lifted over to the pad, pressed on the ink and put back
+    const [ax, ay] = P(X, Z), [bx, by] = P(630, 245, 18), dx = (bx - ax).toFixed(1), dy = by - ay, up = (n) => (dy - n).toFixed(1);
+    toy(s, () => play(st, ['none', 'translate(0px, -46px)', `translate(${dx}px, ${up(46)}px)`, `translate(${dx}px, ${up(0)}px)`, `translate(${dx}px, ${up(46)}px)`, 'translate(0px, -46px)', 'none'], 1500));
   }
 
   // the two piles of paper, each on a clipboard. Each is one focusable control; its paper and the clip holding it are
@@ -560,6 +586,12 @@ function fly(tray, dir) {
   const a = sheet.animate(frames, { duration: 420, easing: 'cubic-bezier(.3, .7, .2, 1)', fill: 'both' });
   return Promise.race([a.finished.catch(() => {}), sleep(700)]).then(() => a.cancel());
 }
+// the list that opens from the processed pile, and the search that opens from the monitor, grow out of what was clicked
+function pop(card, from) {
+  if (reduceMotion) return;
+  const r = from.getBoundingClientRect(), b = card.getBoundingClientRect();
+  card.animate([{ transform: `translate(${r.left + r.width / 2 - (b.left + b.width / 2)}px, ${r.top + r.height / 2 - (b.top + b.height / 2)}px) scale(.2)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.3, .7, .2, 1)' });
+}
 const openTop = () => openSheet(queue()[0]);
 async function openSheet(rec) {                 // any application waiting for this reviewer; normally the top one
   if (busy || current || !outbox.hidden || !finder.hidden || !rec) return;
@@ -625,7 +657,7 @@ function renderOut() {
         ${canUndo(r) ? `<button class="btn ghost small" type="button" data-undo="${esc(r.id)}">撤回並重新列入待審</button>` : '<p class="meta">下一階段已處理，無法撤回。</p>'}</article>`; }).join('')}
     <div class="listfoot"><button class="btn small" id="btn-out-close" type="button">返回桌面</button><button class="linkbtn" id="btn-reset" type="button">重置示範資料</button></div>`;
 }
-function openOut() { if (busy || current) return; renderOut(); outbox.hidden = false; lockDesk(true); $('#out-title').focus({ preventScroll: true }); }
+function openOut() { if (busy || current) return; renderOut(); outbox.hidden = false; pop(outlist, dyn.outbox.el); lockDesk(true); $('#out-title').focus({ preventScroll: true }); }
 function closeOut() { if (outbox.hidden) return; outbox.hidden = true; lockDesk(false); refresh(); dyn.outbox.el.focus({ preventScroll: true }); }
 outbox.addEventListener('click', (e) => {
   if (e.target === outbox) return closeOut();
@@ -701,7 +733,7 @@ function openFind() {
   $('#find-status').innerHTML = FILTERS.map(([k, name]) => `<button type="button" data-status="${k}" aria-pressed="false"><span class="dot ${TONE[k] || ''}"></span><span>${name}</span><i></i>${ic('tick')}</button>`).join('');
   $('#find-q').value = want.q; $('#find-date').value = want.date;
   findlist.textContent = ''; setFilters(false, false);      // rows opened last time start closed, and so does the filter
-  renderFind(); finder.hidden = false; finder.scrollTop = 0; $('#findbody').scrollTop = 0; lockDesk(true); $('#find-q').focus({ preventScroll: true });
+  renderFind(); finder.hidden = false; finder.scrollTop = 0; $('#findbody').scrollTop = 0; pop($('.find', finder), dyn.screen); lockDesk(true); $('#find-q').focus({ preventScroll: true });
 }
 function closeFind() { if (finder.hidden) return; finder.hidden = true; plan = null; showIO(''); setFilters(false, false); lockDesk(false); refresh(); dyn.pc.el.focus({ preventScroll: true }); }
 

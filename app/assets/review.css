@@ -19,6 +19,11 @@ body { background: var(--wall); overflow: hidden; }
 .steam { animation: steam 4s ease-in-out infinite; }
 .steam.b { animation-delay: -2s; }
 @keyframes steam { 0% { opacity: 0; transform: translateY(6px); } 40% { opacity: .55; } 100% { opacity: 0; transform: translateY(-16px); } }
+/* The other things on the desk and the wall move when clicked (toy() in review.js). They are not controls, so they get
+   the pointer and nothing else: no ring, no place in the tab order. */
+.toy { cursor: pointer; }
+.blind { transition: transform .7s cubic-bezier(.3, .7, .2, 1); }
+.blind.down { transform: translateY(120px); }
 
 
 .card {
@@ -236,9 +241,6 @@ h2 { font-size: 21px; }
   #findlist .rec { grid-template-columns: minmax(0, 1fr); }
   #findlist .rec > .btn { margin: 0 0 16px 50px; }
 }
-}
-}
-}
 
 /* A picked file has the window to itself until it is imported or cancelled. */
 .importing .findtools, .importing .findbar, .importing .findbody, .importing .findfoot { display: none; }
@@ -310,5 +312,5 @@ h2 { font-size: 21px; }
 @media (prefers-reduced-motion: reduce) {
   .steam, .seal.thump { animation: none; }
   .steam { opacity: .4; }
-  .hot .sheets, .review, .panel { transition: none; }
+  .hot .sheets, .review, .panel, .blind { transition: none; }
 }
