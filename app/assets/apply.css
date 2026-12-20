@@ -19,6 +19,18 @@ body { background: var(--grass); overflow-x: hidden; }
 .viewtools { position: fixed; right: 16px; bottom: 16px; z-index: 4; display: flex; gap: 2px; padding: 4px; border-radius: 99px; background: rgba(255, 255, 255, .9); box-shadow: 0 6px 20px rgba(15, 30, 60, .18); }
 #btn-night[aria-pressed=true] { background: var(--ink); color: #ffd36b; }
 #btn-sound[aria-pressed=false] { color: var(--muted); }
+/* car colour: the button is a little car in the current colour; it opens a labelled panel of named swatches above it (below it on a phone) */
+#btn-car[aria-expanded=true] { background: var(--wash); }
+.swatches { position: absolute; right: 0; bottom: calc(100% + 8px); padding: 12px 14px 10px; border-radius: 16px; background: rgba(255, 255, 255, .97); box-shadow: 0 6px 20px rgba(15, 30, 60, .18); }
+.swatches[hidden] { display: none; }
+.swatches .lab { margin: 0 0 8px; white-space: nowrap; }
+.swrow { display: flex; gap: 4px; }
+.sw { flex: none; display: grid; justify-items: center; gap: 5px; width: 40px; padding: 2px 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 12px; line-height: 1.2; }
+.sw i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 1.5px var(--line); }
+.sw:hover i { box-shadow: 0 0 0 2px var(--muted); }
+.sw[aria-checked=true] { color: var(--ink); font-weight: 700; }
+.sw[aria-checked=true] i { box-shadow: 0 0 0 2.5px var(--brand); }
+.sw[aria-checked=true] i::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--tick); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }   /* a tick on the colour in use */
 .progress { position: absolute; left: 0; bottom: -1px; height: 3px; width: 100%; background: var(--brand); transform-origin: 0 50%; transform: scaleX(0); }
 
 main { position: relative; z-index: 1; padding: 0 0 50vh; }
@@ -75,16 +87,13 @@ h2 { font-size: 23px; }
   .disclaimer { display: none; }
   .scalebar { bottom: 62px; }
   .viewtools { right: auto; left: 10px; bottom: auto; top: calc(var(--bar-h) + 10px); }
+  .swatches { right: auto; left: 0; bottom: auto; top: calc(100% + 8px); }
 }
 /* car colour (set from the swatches) */
 #hero-car .paint { fill: var(--car, #d8262b); stroke: var(--car-edge, #8e1418); }
 #hero-car .paint-hi { fill: var(--car-hi, #e23a3c); }
 #hero-car .paint-lo { fill: var(--car-lo, #b51d22); stroke: var(--car-edge, #8e1418); }
 #hero-car .edge { fill: var(--car-edge, #8e1418); }
-.swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
-.swatches .lab { margin: 0 4px 0 0; }
-.sw { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 0 0 1.5px var(--line); }
-.sw[aria-checked=true] { box-shadow: 0 0 0 2.5px var(--brand); }
 /* night */
 .night-only, #hero-car .beam { display: none; }
 body.night .night-only, body.lights #hero-car .beam { display: inline; }

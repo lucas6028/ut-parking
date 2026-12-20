@@ -45,6 +45,7 @@ try {
   check('boot: car at start', near(await js(`__poc.cur`), P.STN.hero));
   check('map: fills the window', await js(`document.getElementById('scene').getBoundingClientRect().width === innerWidth`));
   check('map: detailed vector map is drawn (windowed walls, lane lines, traffic, scale bar)', await js(`document.querySelectorAll('#world use').length > 300 && ['v-scooter', 'v-bus', 'v-taxi', 'v-scooter-p'].every((id) => document.querySelector('#world use[href="#' + id + '"]')) && document.querySelectorAll('#world path[stroke-dasharray]').length > 40 && document.querySelectorAll('#world path').length > 1500 && Math.abs(document.querySelector('#scalebar .bar').getBoundingClientRect().width - 20 * 12 * innerHeight / 1050) < 1.5`), await js(`[document.querySelectorAll('#world use').length, document.querySelectorAll('#world path').length, document.querySelectorAll('#world *').length].join('/')`));
+  check('boot: the opening card has no colour picker; the swatches are folded away behind their button', await js(`!document.querySelector('#flow .sw, #flow .swatches') && document.querySelectorAll('#car-colours .sw').length === 6 && !!document.querySelector('#btn-car svg') && document.getElementById('car-colours').getBoundingClientRect().width === 0 && document.getElementById('btn-car').getAttribute('aria-expanded') === 'false'`));
   await shot('01-hero.jpg');
 
   // buttons as an alternative to scrolling
@@ -175,9 +176,22 @@ try {
   // ---- back on the page later: the session, remembered details and the extras of this page ----
   await load();
   check('session: still signed in after a reload, the barrier is already up', (await secs()) === 'hero,login,choose' && (await js(`__poc.state.user`)) === 'sport-office' && (await js(`document.querySelector('#s-login h2').textContent`)).includes('已登入') && await until(`__poc.barrier === 1`));
-  check('header: mark and name, the four pages as links in the bar with this one marked, and the signed-in account', await js(`(() => { const a = [...document.querySelectorAll('#navmenu a')]; return a.length === 4 && a.every((x) => x.getBoundingClientRect().width > 0) && document.querySelector('#navmenu a[aria-current=page]').getAttribute('href') === 'apply.html' && document.querySelector('#navmenu .acct').textContent.includes('sport-office') && getComputedStyle(document.querySelector('.navbtn')).display === 'none' && document.querySelector('.brand .mark').naturalWidth > 0 && document.querySelector('.brand small').textContent === '臺北市立大學' && document.querySelector('#s-hero .eyebrow').textContent.includes('非學校官方') && !document.querySelector('.topbar .viewbtn') && document.querySelectorAll('.viewtools .viewbtn').length === 2; })()`));
+  check('header: mark and name, the four pages as links in the bar with this one marked, and the signed-in account', await js(`(() => { const a = [...document.querySelectorAll('#navmenu a')]; return a.length === 4 && a.every((x) => x.getBoundingClientRect().width > 0) && document.querySelector('#navmenu a[aria-current=page]').getAttribute('href') === 'apply.html' && document.querySelector('#navmenu .acct').textContent.includes('sport-office') && getComputedStyle(document.querySelector('.navbtn')).display === 'none' && document.querySelector('.brand .mark').naturalWidth > 0 && document.querySelector('.brand small').textContent === '臺北市立大學' && document.querySelector('#s-hero .eyebrow').textContent.includes('非學校官方') && !document.querySelector('.topbar .viewbtn') && document.querySelectorAll('.viewtools .viewbtn').length === 3; })()`));
+  await click('#btn-car');
+  check('car colour: the button beside night and sound opens the swatches above it, inside the window', await js(`(() => { const p = document.getElementById('car-colours').getBoundingClientRect(), b = document.getElementById('btn-car').getBoundingClientRect(); return document.getElementById('btn-car').getAttribute('aria-expanded') === 'true' && document.querySelector('#car-colours .lab').textContent === '選你的車色' && [...document.querySelectorAll('#car-colours .sw')].map((b) => b.textContent).join('') === '紅黃藍綠白黑' && document.activeElement.dataset.colour === localStorage.getItem('utp-car') && p.width > 0 && p.bottom <= b.top && p.left >= 0 && p.right <= innerWidth && p.top >= 0; })()`));
   await click('.sw[data-colour=blue]');
-  check('car colour: a swatch repaints the car and is remembered', await js(`getComputedStyle(document.getElementById('hero-car')).getPropertyValue('--car').trim() === '#1f5fa8' && localStorage.getItem('utp-car') === 'blue' && document.querySelector('.sw[data-colour=blue]').getAttribute('aria-checked') === 'true'`));
+  check('car colour: a swatch repaints the car, is remembered, shows on the button, and the swatches stay open for another try', await js(`getComputedStyle(document.getElementById('hero-car')).getPropertyValue('--car').trim() === '#1f5fa8' && localStorage.getItem('utp-car') === 'blue' && document.querySelector('.sw[data-colour=blue]').getAttribute('aria-checked') === 'true' && document.querySelectorAll('.sw[aria-checked=true]').length === 1 && getComputedStyle(document.querySelector('#btn-car svg path')).fill === 'rgb(31, 95, 168)' && document.getElementById('btn-car').title === '車色：藍' && !document.getElementById('car-colours').hidden`));
+  await shot('09a-car-colours.jpg');
+  await js(`document.querySelector('.sw[data-colour=blue]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))`);
+  check('car colour: the selected swatch carries a tick, and the arrow keys walk the colours', await js(`localStorage.getItem('utp-car') === 'green' && document.activeElement.dataset.colour === 'green' && getComputedStyle(document.querySelector('.sw[data-colour=green] i'), '::after').content !== 'none' && getComputedStyle(document.querySelector('.sw[data-colour=blue] i'), '::after').content === 'none'`));
+  await click('.sw[data-colour=blue]');
+  const shut = () => js(`document.getElementById('car-colours').hidden && document.getElementById('car-colours').getBoundingClientRect().width === 0 && document.getElementById('btn-car').getAttribute('aria-expanded') === 'false'`);
+  await js(`document.body.click()`); const byClick = await shut();
+  await click('#btn-car'); await js(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); const byEsc = (await shut()) && (await active()) === 'btn-car';
+  await click('#btn-car'); await js(`scrollTo(0, 40)`); const byScroll = await until(`document.getElementById('car-colours').hidden`, 2000);
+  await click('#btn-car'); await click('#btn-car'); const byButton = await shut();
+  check('car colour: a click elsewhere, Escape (focus back on the button), driving on, or the button again puts the swatches away', byClick && byEsc && byScroll && byButton, JSON.stringify({ byClick, byEsc, byScroll, byButton }));
+  await js(`scrollTo(0, 0)`); await settle();
   await click('#btn-night');
   check('night: the button darkens the map and turns the headlights on', await js(`document.body.classList.contains('night') && document.body.classList.contains('lights') && document.getElementById('btn-night').title === '切換為日間' && !!document.querySelector('#btn-night svg') && document.getElementById('btn-night').getAttribute('aria-label') === '夜間' && getComputedStyle(document.querySelector('#hero-car .beam')).display !== 'none'`));
   await shot('09b-night.jpg');
@@ -207,6 +221,10 @@ try {
   await viewport(390, 800, true); await load();
   check('mobile: no horizontal scroll', await js(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`));
   await shot('10-mobile-hero.jpg');
+  await click('#btn-car');
+  check('mobile: the swatches open below the button and fit the screen', await js(`(() => { const p = document.getElementById('car-colours').getBoundingClientRect(), b = document.getElementById('btn-car').getBoundingClientRect(); return p.width > 0 && p.top >= b.bottom && p.left >= 0 && p.right <= innerWidth; })()`), await js(`JSON.stringify(document.getElementById('car-colours').getBoundingClientRect())`));
+  await shot('10b-mobile-car-colours.jpg');
+  await click('#btn-car');
   await bottom();
   check('mobile: car stops at barrier', near(await js(`__poc.cur`), P.STN.login), String(await js(`__poc.cur`)));
   const vis = await js(`(() => { const c = document.querySelector('#world > g:last-child').getBoundingClientRect(), k = document.querySelector('#s-login .card').getBoundingClientRect(); return [Math.round(c.bottom), Math.round(k.top)]; })()`);
