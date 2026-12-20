@@ -364,9 +364,12 @@ const GARAGE = { x0: 106.5, x1: 110.5, top: -55.2, mouth: -47, end: -43, h: 3.6,
   // Nothing grows on the car park ramp or in the lane leading to it: a tree that would stand there is left out, and the
   // crowns beside it stop short of the retaining walls. (The random numbers are drawn first, so every other tree is unchanged.)
   const laneGap = (x, y) => Math.hypot(Math.max(GARAGE.x0 - x, 0, x - GARAGE.x1), Math.max(GARAGE.top - 6.8 - y, 0, y - GARAGE.end - canopyTop));
+  // One surveyed pit on 愛國西路 is left out as well: it stands 1.7 m from the visitor's route, 4 m nearer than the rest
+  // of its row, and its crown reached across the lane on the way to the gate.
+  const NO_TREE = [[39.1, -105.3]];
   const tree = ([x, y], rad) => {
     const tone = greens[Math.floor(r() * greens.length)], n = 7, rot = r() * 6.28, gap = laneGap(x / U, -y / U); let d = '';
-    if (gap < 1.5) return; rad = Math.min(rad, (gap - 0.35) * U);
+    if (gap < 1.5 || NO_TREE.some(([tx, ty]) => Math.hypot(x / U - tx, -y / U - ty) < 0.5)) return; rad = Math.min(rad, (gap - 0.35) * U);
     TREES.push([x / U, -y / U, rad / U]);
     for (let k = 0; k <= n; k++) { const a = rot + k / n * Math.PI * 2, px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad; d += k ? `A${(rad * 0.5).toFixed(1)} ${(rad * 0.5).toFixed(1)} 0 0 1 ${px.toFixed(1)} ${py.toFixed(1)}` : `M${px.toFixed(1)} ${py.toFixed(1)}`; }
     S('circle', { cx: x + rad * 0.22, cy: y + rad * 0.3, r: rad * 1.05, fill: 'rgba(30,60,35,.2)' }, trees);
