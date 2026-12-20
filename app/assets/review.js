@@ -255,8 +255,11 @@ function buildScene() {
     S('text', { x: mx, y: y0 - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#5a6478' }, c).textContent = '星期' + '日一二三四五六'[now.getDay()];
     for (let x = x0 + 7; x < x1 - 3; x += 9) S('path', { d: `M${x} ${y1 + 4}v-6`, stroke: '#6b7280', 'stroke-width': 1.6, 'stroke-linecap': 'round' }, c); }
 
-  // monitor: an office PC at its desktop (what is on the screen is drawn by drawScreen)
-  { const m = g();
+  // monitor: an office PC with the parking system open on it (the screen is drawn by drawScreen). It is the third
+  // control on the desk: clicking it opens the search. Built here, put into the scene after the two piles, so that it
+  // comes after them in tab order; nothing drawn later overlaps it.
+  { const m = S('g', { id: 'pc-hot', class: 'hot', role: 'button', tabindex: 0, 'aria-label': '電腦：查詢所有申請，匯出或匯入 CSV' });
+    dyn.pc = { el: m };
     rect(m, 578, 204, 470, 274, 'rgba(10,20,40,.36)', 12, SOFT);      // its shadow on the partition behind
     S('ellipse', { cx: 812, cy: 512, rx: 128, ry: 17, fill: SH }, m);
     rect(m, 782, 440, 36, 64, grad('neck', [[0, '#c6ccd0'], [0.4, '#aeb5b9'], [1, '#858e94']], ACROSS)); rect(m, 782, 460, 36, 10, 'rgba(0,0,0,.18)');
@@ -268,7 +271,8 @@ function buildScene() {
     poly(m, [[850, 198], [940, 198], [800, 444], [710, 444]], '#fff', { opacity: 0.045 }); poly(m, [[960, 198], [985, 198], [845, 444], [820, 444]], '#fff', { opacity: 0.045 });      // light across the glass
     rect(m, 577, 198, 446, 246, 'none', 4, { stroke: 'rgba(0,0,0,.35)', 'stroke-width': 1.5 });
     S('circle', { cx: 800, cy: 192, r: 2.4, fill: '#0c0e12' }, m); S('circle', { cx: 799.3, cy: 191.3, r: 0.8, fill: '#5a6b85' }, m);
-    rect(m, 788, 450, 24, 3.5, 'rgba(255,255,255,.22)', 2); S('circle', { cx: 1016, cy: 452, r: 2.4, fill: '#62e08e' }, m); }
+    rect(m, 788, 450, 24, 3.5, 'rgba(255,255,255,.22)', 2); S('circle', { cx: 1016, cy: 452, r: 2.4, fill: '#62e08e' }, m);
+    rect(m, 561, 182, 478, 282, 'none', 15, { class: 'ring', stroke: '#ffc533', 'stroke-width': 4 }); }      // amber: it has to show against the wall and the blue partition alike
 
   // name plate for whichever role is seated: a wedge of blue acrylic with the title on its sloping face
   { const n = g(), X0 = -485, X1 = -175, face = [P(X0, 800), P(X1, 800), P(X1, 832, 72), P(X0, 832, 72)], inset = [P(X0 + 10, 803, 7), P(X1 - 10, 803, 7), P(X1 - 10, 829, 65), P(X0 + 10, 829, 65)];
@@ -327,8 +331,8 @@ function buildScene() {
     rect(t, a[0], c[1], b[0] - a[0], a[1] - c[1], 'none', 16, { class: 'ring', stroke: '#013893', 'stroke-width': 4, 'stroke-dasharray': '2 10', 'stroke-linecap': 'round' });
     return { el: t, paper, clip, label, cx };
   };
-  dyn.inbox = tray('in-hot', -TRAY); dyn.outbox = tray('out-hot', TRAY);
-  for (const [t, fn] of [[dyn.inbox, () => openTop()], [dyn.outbox, () => openOut()]]) {
+  dyn.inbox = tray('in-hot', -TRAY); dyn.outbox = tray('out-hot', TRAY); world.append(dyn.pc.el);
+  for (const [t, fn] of [[dyn.inbox, () => openTop()], [dyn.outbox, () => openOut()], [dyn.pc, () => openFind()]]) {
     t.el.addEventListener('click', fn);
     t.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fn(); } });
   }
@@ -371,9 +375,10 @@ function drawStack(t, n, stamped) {
     if (stamped) { const d = disc(t.cx, PILE + SHEET_Z - 140, BOARD + 2 + k * GAP, 30), [x, y] = c(0, -0.305); S('ellipse', { cx: x, cy: y, rx: d.rx, ry: d.ry, fill: 'rgba(232,85,61,.1)', stroke: '#e8553d', 'stroke-width': 3 }, t.paper); }
   }
 }
-// The monitor is set dressing: an office PC that never left Windows XP, idling at its desktop: a green hill under a blue
-// sky, a blue taskbar with a green 開始 button and the time in the tray. It is drawn in that manner, without Microsoft's
-// flag or photograph. Which plates are let in and which still wait is looked up in 查詢 (the finder further down).
+// The monitor is an office PC that never left Windows XP: a green hill under a blue sky, a blue taskbar with a green
+// 開始 button and the time in the tray, drawn in that manner, without Microsoft's flag or photograph. One window is open
+// on it, the parking system's search, because clicking the monitor opens exactly that (the finder further down), which
+// is also where plates let in or still waiting are looked up.
 function drawScreen() {
   const s = dyn.screen; s.textContent = '';
   const X = 577, Y = 198, W = 446, H = 246, BAR = 26, TOP = Y + H - BAR, MID = TOP + BAR / 2, PALE = 'rgba(255,255,255,.85)';
@@ -394,6 +399,29 @@ function drawScreen() {
   { const x = X + 20, y = Y + 66; S('path', { d: `M${x + 4} ${y}h12l6 6v18h-18z`, fill: '#fff' }, v); S('path', { d: `M${x + 16} ${y}v6h6z`, fill: '#c3cee0' }, v); for (let i = 0; i < 3; i++) rect(v, x + 7, y + 10 + i * 4, 12, 1.6, '#9aa7bd'); name(x, y, 34); }
   { const x = X + 20, y = Y + 116; rect(v, x + 1, y, 24, 24, '#fff', 6); T(x + 13, y + 18.5, 'P', 18, '#013893', 'middle'); name(x, y, 26); }
   { const x = X + W - 48, y = Y + 172; S('path', { d: `M${x + 3} ${y + 4}h20l-2.5 20h-15z`, fill: 'rgba(255,255,255,.85)', stroke: '#8fa3bb', 'stroke-width': 1 }, v); rect(v, x + 1, y, 24, 3.5, '#fff', 1.5); for (let i = 0; i < 3; i++) rect(v, x + 8 + i * 4.5, y + 8, 1.4, 12, '#8fa3bb'); name(x, y, 30); }
+  // the open window: a title bar, a search field with its button, and a list of three applications with their status.
+  // Its title is the only writing on the screen that has to be read, so on a phone, where the scene is drawn at under
+  // half size, the title bar is taller and the title larger.
+  { const big = mobileMQ.matches, x = X + 66, y = Y + 14, w = W - 82, h = 152, TB = big ? 38 : 24, by = y + TB, fs = big ? 27 : 15, ic = TB - 10, cb = TB - 8;
+    rect(v, x + 3, y + 4, w, h, 'rgba(0,20,60,.3)', 7); rect(v, x, y, w, h, '#0b4fc8', 7);
+    S('path', { d: `M${x} ${by}v${7 - TB}a7 7 0 0 1 7 -7h${w - 14}a7 7 0 0 1 7 7v${TB - 7}z`, fill: grad('pcwin', [[0, '#4a9bff'], [0.14, '#1466e8'], [0.85, '#0c55d2'], [1, '#0a46b4']]) }, v);
+    rect(v, x + 7, y + 5, ic, ic, '#fff', ic * 0.25); T(x + 7 + ic / 2, y + 5 + ic * 0.8, 'P', ic * 0.8, '#013893', 'middle');
+    T(x + ic + 14, y + TB / 2 + fs * 0.36, '查詢／匯入匯出', fs, '#fff', 'start');
+    { const cx = x + w - 5 - cb / 2, cy = y + 4 + cb / 2, k = cb * 0.22;
+      rect(v, cx - cb / 2, cy - cb / 2, cb, cb, '#e2492f', 4, { stroke: 'rgba(255,255,255,.8)', 'stroke-width': 1 });
+      S('path', { d: `M${cx - k} ${cy - k}l${2 * k} ${2 * k}M${cx + k} ${cy - k}l${-2 * k} ${2 * k}`, stroke: '#fff', 'stroke-width': big ? 2.6 : 1.8, 'stroke-linecap': 'round' }, v); }
+    rect(v, x + 3, by, w - 6, h - TB - 3, '#ece9d8');
+    const fx = x + 14, fy = by + 9, fh = 22, fw = w - 28 - 74, FRAME = { stroke: '#7f9db9', 'stroke-width': 1 };
+    rect(v, fx, fy, fw, fh, '#fff', 2, FRAME);
+    S('circle', { cx: fx + 12, cy: fy + fh / 2 - 1, r: 4.5, fill: 'none', stroke: '#5a6b85', 'stroke-width': 1.8 }, v); S('path', { d: `M${fx + 15.5} ${fy + fh / 2 + 2.5}l4 4`, stroke: '#5a6b85', 'stroke-width': 1.8, 'stroke-linecap': 'round' }, v);
+    rect(v, fx + 26, fy + fh / 2 - 2, fw * 0.45, 4, '#c3cee0', 2);
+    rect(v, fx + fw + 8, fy, 66, fh, grad('pcbtn', [[0, '#fff'], [1, '#dedccb']]), 3, { stroke: '#003c74', 'stroke-width': 1 }); rect(v, fx + fw + 26, fy + fh / 2 - 2, 30, 4, '#3d4a63', 2);
+    const ly = fy + fh + 8, lw = w - 28, rh = (y + h - 11 - ly) / 3;
+    rect(v, fx, ly, lw, rh * 3, '#fff', 2, FRAME);
+    [[120, '#e0a100'], [96, '#3f8f6e'], [136, '#c8402c']].forEach(([len, status], i) => { const cy = ly + rh * (i + 0.5);      // waiting, approved, returned
+      rect(v, fx + 8, cy - 5.5, 44, 11, '#fff', 2, { stroke: '#141b2b', 'stroke-width': 1.2 }); rect(v, fx + 14, cy - 1.5, 32, 3, '#141b2b', 1.5);
+      rect(v, fx + 62, cy - 2, len, 4, '#9aa7bd', 2); rect(v, fx + lw - 62, cy - 6, 54, 12, status, 6);
+      if (i) rect(v, fx + 1, cy - rh / 2 - 0.5, lw - 2, 1, '#e4e8ef'); }); }
   // taskbar: the 開始 button, the one program that is running, and the tray with the clock
   rect(v, X, TOP, W, BAR, grad('pcbar', [[0, '#4b8ff5'], [0.12, '#2b6fe8'], [0.55, '#245edb'], [1, '#1941a5']]));
   S('path', { d: `M${X} ${TOP}h56a13 13 0 0 1 0 ${BAR}h-56z`, fill: grad('pcstart', [[0, '#7fd66a'], [0.16, '#45a842'], [0.7, '#36953a'], [1, '#2a7a30']]) }, v);
@@ -424,6 +452,7 @@ function fit() {
 /* ---------- desk state → scene, intro card, status pill ---------- */
 const intro = $('#intro'), pill = $('#pill'), review = $('#review'), sheet = $('#sheet'), panel = $('#panel'), outbox = $('#outbox'), outlist = $('#outlist'), finder = $('#finder'), findlist = $('#findlist');
 let current = null, busy = false;
+const PC_HINT = '要找某一件，或匯出、匯入 CSV，點桌上的電腦。';      // the monitor carries no label on the desk, so the card says what it is for
 function refresh() {
   const role = ROLES[rstate.role], q = queue(), done = processed(), other = rstate.role === 'office' ? 'head' : 'office';
   drawStack(dyn.inbox, q.length - (current ? 1 : 0), false); drawStack(dyn.outbox, done.length, true);
@@ -437,16 +466,16 @@ function refresh() {
   intro.innerHTML = q.length ? `
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
       <h1>桌上有 ${q.length} 件申請${role.todo}</h1>
-      <p>點左邊那疊文件，最上面一張會拿到面前。看完後蓋章或退回，文件就移到右邊的「已處理」。</p>
+      <p>點左邊那疊文件，最上面一張會拿到面前。看完後蓋章或退回，文件就移到右邊的「已處理」。${PC_HINT}</p>
       <button class="btn" id="btn-open" type="button">拿起最上面一件 →</button>` : `
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
       <h1>待審的都處理完了</h1>
-      <p>${done.length ? `右邊的匣子裡有 ${done.length} 件已處理，可以點開查看或撤回。` : '這個身分目前沒有文件要看。'}${queue(other).length ? `另一個身分還有 ${queue(other).length} 件。` : ''}</p>
+      <p>${done.length ? `右邊的匣子裡有 ${done.length} 件已處理，可以點開查看或撤回。` : '這個身分目前沒有文件要看。'}${queue(other).length ? `另一個身分還有 ${queue(other).length} 件。` : ''}${PC_HINT}</p>
       <button class="btn ghost" id="btn-switch" type="button">換成${esc(ROLES[other].name)}</button>`;
   pill.textContent = q.length ? `待審 ${q.length} 件 · 點左邊的文件堆，或按 Enter 拿起最上面一件` : `沒有待審文件 · 已處理 ${done.length} 件`;
 }
 function setRole(r) { if (current || busy || !ROLES[r] || r === rstate.role) return; rstate.role = r; store.setRole(r); refresh(); }
-function lockDesk(on) { for (const el of [$('#stage'), intro, pill, $('#topbar'), $('#btn-find')]) el.inert = on; }
+function lockDesk(on) { for (const el of [$('#stage'), intro, pill, $('#topbar')]) el.inert = on; }
 
 /* ---------- the sheet in hand ---------- */
 function sealHTML(l, fresh) {
@@ -612,7 +641,7 @@ function openFind() {
   $('#find-q').value = want.q; $('#find-date').value = want.date;
   renderFind(); finder.hidden = false; finder.scrollTop = 0; lockDesk(true); $('#find-q').focus({ preventScroll: true });
 }
-function closeFind() { if (finder.hidden) return; finder.hidden = true; plan = null; findio.textContent = ''; lockDesk(false); refresh(); $('#btn-find').focus({ preventScroll: true }); }
+function closeFind() { if (finder.hidden) return; finder.hidden = true; plan = null; findio.textContent = ''; lockDesk(false); refresh(); dyn.pc.el.focus({ preventScroll: true }); }
 
 /* ---------- CSV in and out ----------
    Export writes exactly the applications the list shows. Import is two steps, because nothing on this site can delete an
@@ -647,7 +676,6 @@ async function readFile(file) {
   plan = p; ioPreview(file.name);
 }
 findfile.addEventListener('change', () => { const file = findfile.files[0]; findfile.value = ''; if (file) readFile(file); });
-$('#btn-find').addEventListener('click', openFind);
 finder.addEventListener('input', (e) => { if (e.target.id === 'find-q') want.q = e.target.value; else if (e.target.id === 'find-date') want.date = e.target.value; else return; renderFind(); });
 finder.addEventListener('click', (e) => {
   if (e.target === finder) return closeFind();

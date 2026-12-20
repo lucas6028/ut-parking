@@ -125,8 +125,8 @@ try {
   // ---- search ----
   const ids = () => js(`[...document.querySelectorAll('#findlist .rec h3 .plate')].map((e) => e.textContent).join()`);
   await js(`localStorage.clear()`); await load();
-  await mouse('#btn-find'); await sleep(100);
-  check('search: the button lists every application, with the desk behind out of reach', (await ids()).split(',').length === 5 && await js(`document.activeElement.id === 'find-q' && document.getElementById('stage').inert`), await ids());
+  await mouse('#pc-hot'); await sleep(100);
+  check('search: clicking the monitor lists every application, with the desk behind out of reach', (await ids()).split(',').length === 5 && await js(`document.activeElement.id === 'find-q' && document.getElementById('stage').inert`), await ids());
   await shot('r09b-search.jpg');
   await setVal('#find-q', 'klm2468');
   check('search: a plate typed without its dash', (await ids()) === 'UT-DEMO-102', await ids());
@@ -142,19 +142,22 @@ try {
   await click('[data-take="UT-DEMO-103"]'); await idle();
   check('search: an application found can be picked up though it is not on top', (await js(`__rev.current`)) === 'UT-DEMO-103' && await js(`document.getElementById('finder').hidden`));
   await setVal('#f-note', '日期太趕'); await click('#btn-return'); await idle();
-  await click('#btn-find'); await click('#btn-find-clear'); await click('[data-status="returned"]');
+  await mouse('#pc-hot'); await sleep(100); await click('#btn-find-clear'); await click('[data-status="returned"]');
   check('record: a returned application shows its reason and who did what', (await ids()) === 'UT-DEMO-103' && await js(`(() => { const l = document.querySelector('#findlist .log'); return l.children.length === 3 && l.textContent.includes('送出申請') && l.textContent.includes('核章') && l.lastElementChild.textContent.includes('日期太趕'); })()`));
   await js(`document.querySelector('#findlist details').open = true`); await shot('r09c-record.jpg');
   await key('Escape', 'Escape', 27); await sleep(100);
-  check('search: Esc closes it and focus returns to the button', await js(`document.getElementById('finder').hidden && document.activeElement.id === 'btn-find' && !document.getElementById('stage').inert`));
+  check('search: Esc closes it and focus returns to the monitor', await js(`document.getElementById('finder').hidden && document.activeElement.id === 'pc-hot' && !document.getElementById('stage').inert`));
+  await key('Enter', 'Enter', 13); await sleep(100);
+  check('search: Enter on the focused monitor opens it again, and does not pick up the top sheet', await js(`!document.getElementById('finder').hidden && __rev.current === null`));
+  await key('Escape', 'Escape', 27); await sleep(100);
 
   // ---- CSV: export what the list shows, import a sheet of applications ----
   const tmp = fs.mkdtempSync(path.join(OUT, 'csv-'));                                  // downloads and the files to import live here and nowhere else
   try {
     await send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: tmp });
     await js(`localStorage.clear()`); await load();
-    check('csv: the desk button says it also imports and exports', (await js(`document.getElementById('btn-find').textContent`)) === '查詢／匯入匯出');
-    await mouse('#btn-find'); await sleep(100);
+    check('csv: the monitor says, on its screen and to a screen reader, that it also imports and exports, and no button floats over the desk', await js(`(() => { const pc = document.getElementById('pc-hot'), l = pc.getAttribute('aria-label'); return ['查詢', '匯入', '匯出'].every((w) => l.includes(w)) && [...pc.querySelectorAll('text')].some((t) => t.textContent === '查詢／匯入匯出') && !document.getElementById('btn-find'); })()`));
+    await mouse('#pc-hot'); await sleep(100);
     check('csv: the finder offers export, import and the template', await js(`['#btn-export', '#btn-import', '#btn-template'].every((s) => { const b = document.querySelector(s); return b && b.getBoundingClientRect().width > 0 && b.classList.contains('ghost'); })`));
     const HEAD = ['申請編號', '狀態', '申請帳號', '申請單位', '申請人', 'Email', '停車校區', '活動日期', '結束日期', '活動名稱', '車號', '姓名', '聯絡電話', '進入時間', '離開時間', '隔日離開', '申請時間', '退回原因'];
     const BASE = { 申請單位: '體育學系', 申請人: '王小明', Email: 'wang@utaipei.edu.tw', 停車校區: '博愛校區', 活動日期: '2099-01-05', 活動名稱: '匯入測試活動', 車號: 'IMP-1001', 姓名: '王委員', 聯絡電話: '0912345678', 進入時間: '09:00', 離開時間: '12:00' };
@@ -196,7 +199,7 @@ try {
     check('csv import: cancel clears the preview and leaves the store alone', (await js(`document.getElementById('find-io').textContent`)) === '' && (await js(`UTP.store.all().length`)) === store0 && same(await rev(`__rev.queue('head')`), head0));
     await picked(good);
     check('csv import: the same file can be picked again', !!(await js(`document.getElementById('btn-import-go')`)));
-    await key('Escape', 'Escape', 27); await sleep(100); await mouse('#btn-find'); await sleep(100);
+    await key('Escape', 'Escape', 27); await sleep(100); await mouse('#pc-hot'); await sleep(100);
     check('csv import: closing the finder drops the pending import', (await js(`document.getElementById('find-io').textContent`)) === '');
     await picked(good); await click('#btn-import-go'); await sleep(100);
     const made = await js(`UTP.store.all().find((r) => r.imported)?.id`);
@@ -208,7 +211,7 @@ try {
     check('csv import: a file with a column missing is refused by name, with no go button', await js(`(() => { const n = document.querySelector('#find-io .note.bad'); return !!n && n.textContent.includes('車號') && n.textContent.includes('缺欄位.csv') && !document.getElementById('btn-import-go'); })()`));
     await click('#btn-import-cancel');
     await key('Escape', 'Escape', 27); await sleep(100);
-    await click('[data-role="head"]'); await mouse('#btn-find'); await sleep(100);
+    await click('[data-role="head"]'); await mouse('#pc-hot'); await sleep(100);
     await click(`[data-take="${made}"]`); await idle();
     check('csv import: on the sheet the tag says CSV 匯入, not 來自申請端', (await js(`__rev.current`)) === made && (await js(`document.querySelector('#sheet .docno').textContent`)).includes('CSV 匯入') && !(await js(`document.querySelector('#sheet .docno').textContent`)).includes('來自申請端'));
     await key('Escape', 'Escape', 27); await idle();
@@ -222,8 +225,9 @@ try {
   const tr = await js(`['#in-hot polygon:nth-of-type(2)', '#out-hot polygon:nth-of-type(2)'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.width)]; })`);
   check('mobile: both trays are on screen, below the intro card, and big enough to tap', tr.every((r) => r[0] >= 0 && r[1] <= 390 && r[3] >= 120) && tr[0][2] > (await js(`document.getElementById('intro').getBoundingClientRect().bottom`)), JSON.stringify(tr));
   await shot('r10-mobile-desk.jpg');
-  await mouse('#btn-find'); await sleep(100);
-  check('mobile: search opens from the desk and fits the width', await js(`(() => { const v = document.getElementById('finder'); return !v.hidden && v.scrollWidth <= v.clientWidth + 1; })()`));
+  check('mobile: the monitor is on screen, below the intro card, and big enough to tap', await js(`(() => { const r = document.getElementById('pc-hot').getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.width >= 120 && r.top > document.getElementById('intro').getBoundingClientRect().bottom; })()`));
+  await mouse('#pc-hot'); await sleep(100);
+  check('mobile: search opens from the monitor and fits the width', await js(`(() => { const v = document.getElementById('finder'); return !v.hidden && v.scrollWidth <= v.clientWidth + 1; })()`));
   check('mobile: the export, import and template buttons fit inside the width', await js(`[...document.querySelectorAll('.ioacts .btn')].every((b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.width > 0; })`));
   await shot('r10b-mobile-search.jpg'); await key('Escape', 'Escape', 27); await sleep(100);
   const [tx, ty] = await js(`(() => { const r = document.querySelector('#in-hot .sheets').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
