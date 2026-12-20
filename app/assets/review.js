@@ -478,7 +478,7 @@ function refresh() {
   const role = ROLES[rstate.role], q = queue(), done = processed(), other = rstate.role === 'office' ? 'head' : 'office';
   drawStack(dyn.inbox, q.length - (current ? 1 : 0), false); drawStack(dyn.outbox, done.length, true);
   dyn.inbox.label.textContent = `待審 ${q.length} 件`; dyn.outbox.label.textContent = `已處理 ${done.length} 件`;
-  dyn.inbox.el.setAttribute('aria-label', q.length ? `待審文件 ${q.length} 件，開啟最上方一件` : '待審文件：目前無待審案件');
+  dyn.inbox.el.setAttribute('aria-label', q.length ? `待審文件 ${q.length} 件，點選以開始審核` : '待審文件：目前無待審案件');
   dyn.inbox.el.classList.toggle('empty', !q.length); dyn.inbox.el.setAttribute('aria-disabled', String(!q.length));
   dyn.outbox.el.setAttribute('aria-label', `已處理文件 ${done.length} 件，檢視清單`);
   dyn.plate.textContent = role.name;
@@ -487,13 +487,13 @@ function refresh() {
   intro.innerHTML = q.length ? `
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
       <h1>共 ${q.length} 件申請${role.todo}</h1>
-      <p>請點選左側的待審文件，即可開啟最上方一件。審閱並完成簽核或退回後，文件將移至右側「已處理」。${PC_HINT}</p>
-      <button class="btn" id="btn-open" type="button">開啟最上方一件 →</button>` : `
+      <p>請點選左側的待審文件，即可開始審核。審閱並完成簽核或退回後，文件將移至右側「已處理」。${PC_HINT}</p>
+      <button class="btn" id="btn-open" type="button">開始審核 →</button>` : `
       <p class="eyebrow">${esc(role.name)}的辦公桌</p>
       <h1>待審案件已全數處理完畢</h1>
       <p>${done.length ? `右側已處理文件共 ${done.length} 件，可點選檢視或撤回。` : '此身分目前無待審文件。'}${queue(other).length ? `另一身分尚有 ${queue(other).length} 件待審。` : ''}${PC_HINT}</p>
       <button class="btn ghost" id="btn-switch" type="button">切換為${esc(ROLES[other].name)}</button>`;
-  pill.textContent = q.length ? `待審 ${q.length} 件 · 請點選左側待審文件，或按 Enter 開啟最上方一件` : `目前無待審文件 · 已處理 ${done.length} 件`;
+  pill.textContent = q.length ? `待審 ${q.length} 件 · 請點選左側待審文件，或按 Enter 開始審核` : `目前無待審文件 · 已處理 ${done.length} 件`;
   fit();      // the card has just changed height
 }
 function setRole(r) { if (current || busy || !ROLES[r] || r === rstate.role) return; rstate.role = r; store.setRole(r); refresh(); }
