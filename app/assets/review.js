@@ -261,10 +261,12 @@ function buildScene() {
   { const m = S('g', { id: 'pc-hot', class: 'hot', role: 'button', tabindex: 0, 'aria-label': '電腦：查詢所有申請，匯出或匯入 CSV' });
     dyn.pc = { el: m };
     rect(m, 578, 204, 470, 274, 'rgba(10,20,40,.36)', 12, SOFT);      // its shadow on the partition behind
-    S('ellipse', { cx: 812, cy: 512, rx: 128, ry: 17, fill: SH }, m);
-    rect(m, 782, 440, 36, 64, grad('neck', [[0, '#c6ccd0'], [0.4, '#aeb5b9'], [1, '#858e94']], ACROSS)); rect(m, 782, 460, 36, 10, 'rgba(0,0,0,.18)');
-    S('ellipse', { cx: 800, cy: 508, rx: 80, ry: 10, fill: '#8d969c' }, m); S('ellipse', { cx: 800, cy: 503, rx: 80, ry: 10, fill: grad('foot', [[0, '#dfe3e6'], [1, '#b4bbc0']], ACROSS) }, m);
-    S('ellipse', { cx: 800, cy: 502, rx: 30, ry: 4, fill: 'rgba(0,0,0,.16)' }, m);
+    // the stand: an oval foot lying on the desk, and the neck coming down onto the middle of it. The foot is drawn
+    // first, so that the neck ends on top of it and not behind its far rim.
+    S('ellipse', { cx: 814, cy: 515, rx: 134, ry: 27, fill: SH }, m);
+    S('ellipse', { cx: 800, cy: 511, rx: 84, ry: 18, fill: '#8d969c' }, m); S('ellipse', { cx: 800, cy: 506, rx: 84, ry: 18, fill: grad('foot', [[0, '#dfe3e6'], [1, '#b4bbc0']], ACROSS) }, m);
+    S('ellipse', { cx: 807, cy: 509, rx: 31, ry: 7, fill: 'rgba(0,0,0,.2)' }, m);      // the neck's shadow on the foot
+    S('path', { d: 'M782 440V506A18 4 0 0 0 818 506V440Z', fill: grad('neck', [[0, '#c6ccd0'], [0.4, '#aeb5b9'], [1, '#858e94']], ACROSS) }, m); rect(m, 782, 460, 36, 10, 'rgba(0,0,0,.18)');
     rect(m, 565, 186, 470, 274, down('#3b4048', '#1f2227'), 12); rect(m, 566.5, 187.5, 467, 271, 'none', 11, { stroke: 'rgba(255,255,255,.16)', 'stroke-width': 1.5 });
     rect(m, 577, 198, 446, 246, '#141b2b', 4);
     dyn.screen = S('g', {}, m);
