@@ -25,26 +25,30 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- header ---------- */
+/* A frosted bar that floats over the map and the desk. The page you are on is a tinted pill, not a line on the bar's
+   lower edge, so nothing competes with the progress line the drive-through draws there. */
 .topbar {
-  position: fixed; inset: 0 0 auto 0; height: var(--bar-h); z-index: 5; display: flex; align-items: center; gap: 20px;
-  padding: 0 24px; background: rgba(255, 255, 255, .92); border-bottom: 1px solid rgba(20, 27, 43, .1);
+  position: fixed; inset: 0 0 auto 0; height: var(--bar-h); z-index: 5; display: flex; align-items: center; gap: 16px;
+  padding: 0 24px; background: rgba(255, 255, 255, .9); border-bottom: 1px solid rgba(20, 27, 43, .1);
+  box-shadow: 0 10px 28px -18px rgba(15, 30, 60, .45);
   -webkit-backdrop-filter: saturate(160%) blur(14px); backdrop-filter: saturate(160%) blur(14px);
 }
-.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; flex: none; }
-.brand .mark { width: auto; height: 34px; flex: none; }      /* the university's emblem, used in a course project */
-.brand .wm { display: grid; line-height: 1.25; }
-.brand b { font-size: 16px; letter-spacing: .04em; white-space: nowrap; }
-.brand small { font-size: 11px; color: var(--muted); white-space: nowrap; }
-.sitenav { flex: 1; min-width: 0; align-self: stretch; }
-.sitenav ul { display: flex; align-items: stretch; gap: 4px; height: 100%; margin: 0; padding: 0 0 0 12px; list-style: none; }
+.brand { display: flex; align-items: center; gap: 11px; padding-right: 18px; border-right: 1px solid var(--line); color: var(--ink); text-decoration: none; flex: none; }
+.brand .mark { width: auto; height: 36px; flex: none; }      /* the university's emblem, used in a course project */
+.brand .wm { display: grid; gap: 2px; line-height: 1.2; }
+.brand b { font-size: 17px; letter-spacing: .04em; white-space: nowrap; }
+.brand small { font-size: 11px; letter-spacing: .68em; color: var(--muted); white-space: nowrap; }      /* spaced out to the width of the name above it */
+.sitenav { flex: 1; min-width: 0; }
+.sitenav ul { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .sitenav li { display: flex; align-items: center; }
-.sitenav a { position: relative; display: flex; align-items: center; height: 100%; padding: 0 12px; color: var(--muted); text-decoration: none; font-size: 15px; white-space: nowrap; transition: color .15s; }
-.sitenav a:hover { color: var(--ink); }
-.sitenav a[aria-current=page] { color: var(--ink); font-weight: 700; }
-.sitenav a[aria-current=page]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: var(--ink); }
+.sitenav a { display: flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 99px; color: var(--muted); text-decoration: none; font-size: 15px; white-space: nowrap; transition: color .15s, background-color .15s; }
+.sitenav a:hover { color: var(--ink); background: var(--wash); }
+.sitenav a[aria-current=page] { color: var(--brand-2); background: #e6edf9; font-weight: 700; }
 .sitenav .acct { margin-left: auto; gap: 10px; font-size: 14px; }
 .sitenav .who { display: flex; align-items: center; gap: 8px; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sitenav .who i { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: #e6edf9; color: var(--brand-2); font-style: normal; font-weight: 700; font-size: 13px; }
+.sitenav .who i { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-style: normal; font-weight: 700; font-size: 13px; }
+.sitenav .acct .linkbtn { height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; text-decoration: none; }
+.sitenav .acct .linkbtn:hover { border-color: var(--muted); color: var(--ink); }
 .sitenav .disclaim { display: none; }
 .navbtn { display: none; flex: none; width: 40px; height: 40px; margin-right: -8px; border: 0; border-radius: 10px; background: none; place-items: center; }
 .navbtn:hover { background: var(--wash); }
@@ -58,17 +62,17 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .topbar.open .navbtn span::after { transform: translateY(-6px) rotate(-45deg); }
 @media (max-width: 940px) {                      /* the links fold into a panel under the bar */
   .topbar { gap: 10px; padding: 0 16px; }
+  .brand { padding-right: 0; border-right: 0; }
   .navbtn { display: grid; margin-left: auto; }
   .topbar > :not(.brand):not(.sitenav):not(.navbtn):not(.progress) { margin-left: auto; }
   .topbar > :not(.brand):not(.sitenav):not(.navbtn):not(.progress) + .navbtn { margin-left: 0; }
   .sitenav { position: absolute; left: 0; right: 0; top: 100%; flex: none; display: none; background: #fff; border-bottom: 1px solid rgba(20, 27, 43, .1); box-shadow: 0 24px 40px -20px rgba(15, 30, 60, .3); }
   .topbar.open .sitenav { display: block; }
-  .sitenav ul { flex-direction: column; height: auto; padding: 8px 16px 14px; gap: 0; }
+  .sitenav ul { flex-direction: column; align-items: stretch; padding: 10px 12px 14px; gap: 2px; }
   .sitenav li { display: block; }
-  .sitenav a { height: 48px; padding: 0 4px; font-size: 17px; color: var(--ink); border-bottom: 1px solid rgba(20, 27, 43, .08); }
-  .sitenav a[aria-current=page]::after { display: none; }
-  .sitenav .acct { display: flex; justify-content: space-between; margin: 0; padding: 12px 4px 0; }
-  .sitenav .disclaim { display: block; padding: 12px 4px 0; font-size: 12px; color: var(--muted); }
+  .sitenav a { height: 48px; padding: 0 14px; border-radius: 12px; font-size: 17px; color: var(--ink); }
+  .sitenav .acct { display: flex; justify-content: space-between; margin: 8px 0 0; padding: 12px 14px 0; border-top: 1px solid rgba(20, 27, 43, .08); }
+  .sitenav .disclaim { display: block; padding: 12px 14px 0; font-size: 12px; color: var(--muted); }
   .brand small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .navbtn span, .navbtn span::before, .navbtn span::after, .sitenav a { transition: none; } }
