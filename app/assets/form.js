@@ -73,7 +73,7 @@
       <div class="guest"><header><span>第 ${i + 1} 輛</span>${many ? `<button class="linkbtn danger" type="button" data-remove="${i}">移除</button>` : ''}</header>
         ${gi(i, 'plate', '車號', { class: 'plate', placeholder: 'ABC-1234', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: 9 })}
         <div class="row2">${gi(i, 'name', '姓名', { autocomplete: 'off' })}${gi(i, 'phone', '聯絡電話', { type: 'tel', inputmode: 'tel', placeholder: '0912345678', autocomplete: 'off' })}</div>
-        <div class="row2">${gi(i, 'from', '進入時間', { type: 'time' })}${gi(i, 'to', '離開時間', { type: 'time' })}</div>
+        <div class="row2">${gi(i, 'from', '進入時間', { type: 'time' })}${gi(i, 'to', '離開時間', { type: 'time', 'data-from': `g-${i}-from`, 'data-overnight': `g-${i}-overnight` })}</div>
         <label class="agree small"><input type="checkbox" id="g-${i}-overnight" data-g="${i}.overnight" ${g.overnight ? 'checked' : ''}><span>隔天才離開（跨日停放）</span></label>
       </div>`).join('');
     $('#guest-list').querySelectorAll('input').forEach((el) => touched.has(el.id) && showErr(el));

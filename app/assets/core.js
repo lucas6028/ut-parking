@@ -511,6 +511,119 @@
   }
   if (root.document && root.MutationObserver) datePicker(root.document);
 
+  /* ---------- time picker ----------
+     Every <input type="time"> becomes a field that opens a short list of times half an hour apart: one click picks.
+     Typing digits on the field (1315) sets any minute. The input keeps its id, its HH:MM value and its `input` events.
+     A leaving-time field names its entering-time field with data-from="<id>": its list then starts after that time
+     and says how long each choice makes the stay. data-overnight="<id>" names the checkbox that says the car leaves
+     the next day; while it is ticked the list is the whole day again. */
+  const isHm = (s) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+  function timePicker(doc) {
+    const native = Object.getOwnPropertyDescriptor(root.HTMLInputElement.prototype, 'value');
+    const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+    const STEP = 30, OPEN_AT = '08:00';                        // minutes between the times listed; where an empty field's list opens
+    let pop = null, cur = null, typed = '', typedAt = 0, typedIn = null;      // the open list and its field; the digits typed so far, when, and in which field
+
+    const show = (el) => { const v = native.get.call(el), out = el.parentNode.querySelector('.datev'); if (!out) return; out.textContent = v || '選擇時間'; out.classList.toggle('empty', !v); };
+    function enhance(el) {
+      if (el.dataset.tp) return;
+      el.dataset.tp = '1';
+      const had = doc.activeElement === el, box = doc.createElement('span');
+      box.className = 'datebox'; el.before(box); box.append(el);
+      box.insertAdjacentHTML('beforeend', `<span class="datev" aria-hidden="true"></span>${ICON}`);
+      el.type = 'text'; el.readOnly = true;                    // read-only text: no native picker and no on-screen keyboard
+      el.setAttribute('role', 'combobox'); el.setAttribute('aria-haspopup', 'listbox'); el.setAttribute('aria-expanded', 'false');
+      // pages also set .value from script; keep the text shown in step, and accept only real times as type=time did
+      Object.defineProperty(el, 'value', { configurable: true, get() { return native.get.call(this); }, set(v) { native.set.call(this, isHm(String(v)) ? v : ''); show(this); } });
+      el.value = native.get.call(el);
+      if (had) el.focus({ preventScroll: true });
+    }
+    const scan = (node) => { if (node.nodeType !== 1) return; if (node.matches('input[type=time]')) enhance(node); else node.querySelectorAll('input[type=time]').forEach(enhance); };
+
+    const set = (el, v) => { el.value = v; for (const type of ['input', 'change']) el.dispatchEvent(new root.Event(type, { bubbles: true })); };
+    // minutes into the day of the entering time a leaving-time field counts from; -1 when it has none to count from
+    const start = (el) => {
+      const from = el.dataset.from && doc.getElementById(el.dataset.from), late = el.dataset.overnight && doc.getElementById(el.dataset.overnight);
+      const a = from && from.value && !(late && late.checked) ? +from.value.slice(0, 2) * 60 + +from.value.slice(3) : -1;
+      return a - a % STEP + STEP < 1440 ? a : -1;              // nothing left to list after it: the whole day instead
+    };
+    function draw() {
+      const a = start(cur), v = cur.value;
+      let html = '';
+      for (let n = a < 0 ? 0 : a - a % STEP + STEP; n < 1440; n += STEP) {
+        const s = `${pad(Math.floor(n / 60))}:${pad(n % 60)}`, d = n - a;
+        html += `<button type="button" class="tp-opt" role="option" data-t="${s}" tabindex="-1" aria-selected="${s === v}">${s}${a < 0 ? '' : `<small>${[d >= 60 && `${Math.floor(d / 60)} 小時`, d % 60 && `${d % 60} 分`].filter(Boolean).join(' ')}</small>`}</button>`;
+      }
+      pop.innerHTML = html;
+      // the chosen time in the middle of the list; failing that, the next time listed, or the start of the working day, at the top
+      const want = v || (a < 0 ? OPEN_AT : ''), at = [...pop.children].find((b) => b.dataset.t >= want) || pop.lastElementChild;
+      pop.scrollTop = at.offsetTop - (at.dataset.t === v ? (pop.clientHeight - at.offsetHeight) / 2 : pop.firstElementChild.offsetTop);
+      at.focus({ preventScroll: true });
+    }
+    function place() {
+      if (!pop) return;
+      pop.style.minWidth = cur.offsetWidth + 'px';
+      const r = cur.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, vw = doc.documentElement.clientWidth, vh = root.innerHeight;
+      const up = r.bottom + 6 + h > vh - 8 && r.top - 6 - h >= 8;          // above the field when there is no room below
+      pop.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+      pop.style.top = (up ? r.top - 6 - h : r.bottom + 6) + 'px';
+    }
+    function open(el) {
+      close();
+      if (el.disabled) return;
+      cur = el;
+      pop = doc.createElement('div'); pop.className = 'datepop timepop'; pop.setAttribute('role', 'listbox');
+      pop.setAttribute('aria-label', `選擇${(el.closest('.field')?.querySelector('.lab')?.firstChild?.textContent || '時間').trim()}`);
+      doc.body.append(pop); el.setAttribute('aria-expanded', 'true');
+      wire(); place(); draw(); place();                        // the width first, so the list is measured as it will be shown
+    }
+    function close(refocus) {
+      if (!pop) return;
+      const el = cur; pop.remove(); pop = cur = null;
+      el.setAttribute('aria-expanded', 'false');
+      if (refocus) el.focus({ preventScroll: true });
+    }
+    // One more typed digit. 1 3 1 5 gives 13:15; a first digit above 2 is the whole hour and a third above 5 the whole
+    // minute, so 9 3 0 gives 09:30 and 1 3 7 gives 13:07. The minutes stay as they were until they are typed.
+    function digit(el, d) {
+      const now = Date.now(), s = (el !== typedIn || now - typedAt > 1500 || typed.length === 4 ? '' : typed) + d;
+      if (s.length === 2 && +s > 23) return;
+      typedAt = now; typedIn = el; typed = s.length === 1 && d > 2 || s.length === 3 && d > 5 ? s.slice(0, -1) + '0' + d : s;
+      const m = typed.length < 3 ? +el.value.slice(3) : typed.length === 3 ? d * 10 : +typed.slice(2);
+      set(el, `${pad(+typed.slice(0, 2))}:${pad(m)}`);
+      if (pop && typed.length === 4) close(true); else if (pop) draw();
+    }
+    function wire() {
+      pop.addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('[data-t]'), el = cur; if (b) { set(el, b.dataset.t); close(true); } });
+      pop.addEventListener('keydown', (e) => {
+        e.stopPropagation();                       // the pages' own shortcuts (Esc, Enter, digits) are not meant for the list
+        if (e.key === 'Escape') { e.preventDefault(); return close(true); }
+        if (e.key === 'Tab') return close(true);   // back to the field, and on from there as Tab normally goes
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (/^\d$/.test(e.key)) { e.preventDefault(); return digit(cur, +e.key); }
+        const all = [...pop.children], i = all.indexOf(e.target), last = all.length - 1;
+        const j = { ArrowUp: i - 1, ArrowDown: i + 1, PageUp: i - 6, PageDown: i + 6, Home: 0, End: last }[e.key];
+        if (i < 0 || j === undefined) return;
+        e.preventDefault(); all[Math.max(0, Math.min(last, j))].focus();
+      });
+      pop.addEventListener('focusout', (e) => { if (pop && e.relatedTarget && e.relatedTarget !== cur && !pop.contains(e.relatedTarget)) close(); });
+    }
+
+    doc.addEventListener('click', (e) => { const el = e.target.closest?.('input[data-tp]'); if (el) { if (cur === el) close(true); else open(el); } });
+    doc.addEventListener('pointerdown', (e) => { if (pop && !pop.contains(e.target) && e.target.closest?.('.datebox') !== cur.parentNode) close(); }, true);
+    doc.addEventListener('keydown', (e) => {       // on the field itself: Space or an arrow opens the list, digits type the time, Backspace empties it
+      const el = e.target.closest?.('input[data-tp]'); if (!el || el.disabled || e.ctrlKey || e.metaKey || e.altKey && e.key !== 'ArrowDown') return;
+      if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); open(el); }
+      else if (/^\d$/.test(e.key)) { e.preventDefault(); e.stopPropagation(); digit(el, +e.key); }
+      else if ((e.key === 'Backspace' || e.key === 'Delete') && el.value) { e.preventDefault(); set(el, ''); }
+    }, true);
+    root.addEventListener('scroll', (e) => { if (pop && !pop.contains(e.target)) place(); }, { capture: true, passive: true });
+    root.addEventListener('resize', place);
+    new root.MutationObserver((list) => { for (const mu of list) mu.addedNodes.forEach(scan); if (pop && !cur.isConnected) close(); }).observe(doc.documentElement, { childList: true, subtree: true });
+    scan(doc.documentElement);
+  }
+  if (root.document && root.MutationObserver) timePicker(root.document);
+
   /* ---------- CSV: applications out to a spreadsheet, and a spreadsheet of applications in ----------
      One row per vehicle, the application's own fields repeated on each of its rows: that is how people list guests in
      Excel. Excel is the other end of the file, so reading forgives what it does to a CSV that was opened and saved

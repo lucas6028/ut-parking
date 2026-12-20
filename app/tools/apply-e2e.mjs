@@ -119,6 +119,9 @@ try {
   check('guests: short plate shows an error', (await js(`document.querySelector('#g-0-plate').closest('.field').querySelector('.err').textContent`)).includes('車號'));
   await js(`document.getElementById('g-0-plate').focus(); document.getElementById('g-0-plate').select()`); await type('abc-1234');
   check('guests: plate is upper-cased', (await js(`document.getElementById('g-0-plate').value`)) === 'ABC-1234');
+  await click('#g-0-from'); await sleep(200);
+  check('guests: the time field opens its list inside the window, and the pick reaches the form without moving the car', await js(`(() => { const r = document.querySelector('.timepop').getBoundingClientRect(), at = __poc.cur; const inside = r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; document.querySelector('.timepop [data-t="10:30"]').click(); return inside && !document.querySelector('.timepop') && __poc.state.form.guests[0].from === '10:30' && document.activeElement.id === 'g-0-from' && __poc.cur === at; })()`));
+  await click('#g-0-to'); await sleep(200); await shot('06b-time-list.jpg'); await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
   await setVal('#g-0-name', '陳教授'); await setVal('#g-0-phone', '0912345678'); await setVal('#g-0-from', '13:00'); await setVal('#g-0-to', '12:00');
   check('guests: leave-before-enter keeps it locked', (await secs()).endsWith('guests'));
   await setVal('#g-0-to', '17:00');

@@ -185,6 +185,15 @@ input.plate { font-size: 19px; text-transform: uppercase; }
 .dp-act[data-pick=""] { color: var(--muted); font-weight: 400; }
 @media (prefers-reduced-motion: reduce) { .datepop { animation: none; } }
 
+/* ---------- time picker (built by core.js from every input[type=time]; the field and the panel are the date picker's) ---------- */
+.timepop { width: auto; max-height: 272px; padding: 6px; overflow-y: auto; overscroll-behavior: contain; border-radius: 14px; scrollbar-width: thin; scrollbar-color: #c3c9d4 transparent; }
+.tp-opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.tp-opt small { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.tp-opt:hover { background: var(--wash); }
+.tp-opt:focus-visible { outline: none; box-shadow: inset 0 0 0 2px rgba(1, 56, 147, .45); }
+.tp-opt[aria-selected=true] { background: #e6edf9; color: var(--brand-2); font-weight: 700; }
+.tp-opt[aria-selected=true] small { color: inherit; font-weight: 400; }
+
 /* ---------- an application and its sign-off chain ---------- */
 .chain { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
 .chain li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
