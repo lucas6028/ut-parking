@@ -120,6 +120,12 @@ input[aria-invalid=true], textarea[aria-invalid=true] { border-color: var(--bad)
 input:disabled { background: #f1f3f7; color: var(--muted); }
 input.plate { font-size: 19px; text-transform: uppercase; }
 .err { display: block; font-size: 13px; color: var(--bad); }
+/* a text field with an icon at its left that says what goes in it; the icon follows the input in the markup */
+.inbox { position: relative; display: block; }
+.inbox input { padding-left: 42px; }
+.inbox > svg { position: absolute; left: 13px; top: 50%; width: 20px; height: 20px; margin-top: -10px; color: var(--muted); pointer-events: none; transition: color .15s; }
+.inbox input:focus-visible ~ svg { color: var(--brand); }
+.inbox input[aria-invalid=true] ~ svg { color: var(--bad); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .seg label { position: relative; }
@@ -236,6 +242,9 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
 }
 @media (max-width: 520px) {
   .row2.stack { grid-template-columns: 1fr; gap: 0; }
+  /* two fields that stay side by side on a phone are too narrow to give up room: a phone number would be cut off */
+  .row2:not(.stack) .inbox > svg { display: none; }
+  .row2:not(.stack) .inbox input { padding-left: 12px; }
 }
 
 .meta { font-size: 14px; color: var(--muted); margin: 0 0 10px; }
