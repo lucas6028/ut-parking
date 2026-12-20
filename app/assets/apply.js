@@ -495,8 +495,8 @@ const flow = $('#flow');
 const SECTIONS = {
   hero: { len: STN.hero, name: '起點', html: () => `
     <p class="eyebrow">課程作品 · 非學校官方系統</p>
-    <h1>把車開進校園，<br>順路把申請填完。</h1>
-    <p>整個流程只有一頁：按「下一步」<span class="scroll-only">或往下捲動</span>前進，停下來的地方打字填寫。今天送出，最早趕得上 <strong id="earliest">${(() => { const d = UTP.parseYmd(MIN_DATE); return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${'日一二三四五六'[d.getDay()]}）`; })()}</strong>的活動；先備好每輛車的車號、貴賓姓名電話與進出時間。</p>
+    <h1>循校園行車動線，<br>逐步完成臨時停車申請</h1>
+    <p>本申請於單一頁面完成，請按「下一步」<span class="scroll-only">或向下捲動頁面</span>依序前進，並於各停靠點填寫資料。本日送件，最早可申請 <strong id="earliest">${(() => { const d = UTP.parseYmd(MIN_DATE); return `${d.getMonth() + 1} 月 ${d.getDate()} 日（${'日一二三四五六'[d.getDay()]}）`; })()}</strong>之活動；填寫前請備妥各車輛之車號、貴賓姓名、聯絡電話及進出時間。</p>
     <div class="start"><button class="btn small" type="button" data-nav="start">開始 →</button><span class="cue scroll-only"><i></i>或往下捲動</span></div>
     <p class="alt">常常申請<span class="scroll-only">、趕時間，或不方便捲動</span><span class="steps-only">或趕時間</span>？<a href="form.html">改用快速表單</a></p>` },
 
