@@ -516,12 +516,12 @@ function renderSheet(rec, fresh = false) {
 // who did what and when; opened from the start when the application has been returned before
 const recordOf = (rec, open = false) => `<details class="history"${open ? ' open' : ''}><summary>審核紀錄</summary>${UTP.ui.log(rec)}</details>`;
 function renderPanel(rec) {
-  const role = ROLES[rstate.role], cs = checks(rec), bad = cs.filter((c) => !c.ok), n = queue().length;
+  const role = ROLES[rstate.role], bad = checks(rec).filter((c) => !c.ok), n = queue().length;       // only what needs a look is listed; a clean application gets the one line below
   const chips = [...bad.map((c) => c.text), '資料不全，請補齊後重新申請'];
   panel.innerHTML = `
     <p class="eyebrow">${esc(role.name)} · ${queue()[0]?.id === rec.id ? `待審 ${n} 件中最上面的一件` : `從查詢結果拿起，待審共 ${n} 件`}</p>
     <h2>${role.ask}</h2>
-    <ul class="checks" id="checks">${cs.map((c) => `<li class="${c.ok ? 'ok' : 'bad'}">${esc(c.text)}</li>`).join('')}</ul>
+    ${bad.length ? `<ul class="checks" id="checks">${bad.map((c) => `<li class="bad">${esc(c.text)}</li>`).join('')}</ul>` : ''}
     <p class="fine">${bad.length ? `有 ${bad.length} 項需要留意，已在文件上用黃底標出。` : '自動檢查沒有發現問題。'}檢查只是輔助，決定權在審核人。</p>
     ${recordOf(rec, rec.log.some((l) => l.action === 'return'))}
     <label class="field"><span class="lab">備註 <span class="hint">（退回時必填，會給申請人看）</span></span><textarea id="f-note" aria-describedby="err-note"></textarea><span class="err" id="err-note" role="alert"></span></label>
