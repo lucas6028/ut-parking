@@ -30,7 +30,8 @@ h2 { font-size: 21px; }
 .card p { margin: 0 0 14px; color: var(--muted); }
 .review .card { background: #fff; }
 
-.intro { position: fixed; z-index: 2; top: calc(var(--bar-h) + 22px); right: 4vw; width: 340px; }
+/* Where the card is decides how the desk is framed: fit() in review.js keeps the piles and the monitor clear of it. */
+.intro { position: fixed; z-index: 2; top: calc(var(--bar-h) + 22px); right: 4vw; width: 340px; max-height: calc(100vh - var(--bar-h) - 34px); max-height: calc(100dvh - var(--bar-h) - 34px); overflow-y: auto; }
 .intro p { font-size: 15px; }
 .intro p:last-child, .intro .btn { margin-bottom: 0; }
 
@@ -116,15 +117,14 @@ h2 { font-size: 21px; }
 .history .log { font-size: 13px; }
 .listfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 
-@media (max-width: 1020px) {
+@media (max-width: 1160px) { .disclaimer { max-width: calc(50vw - 206px); } }      /* it wraps, to end before the status pill in the middle */
+@media (max-width: 1060px) {                     /* sheet and panel side by side need 1044px */
   .review { flex-direction: column; justify-content: flex-start; align-items: center; padding: 14px 10px 40px; gap: 14px; }
   .panel { position: static; width: min(640px, 100%); }
 }
 @media (max-width: 820px) {
   .findrow { grid-template-columns: 1fr; gap: 0; }
-  .disclaimer { display: none; }
   .brand .wm { display: none; }                /* mark, role switch and menu button are what fits on a phone */
-  .pill { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }   /* the intro card says the same thing; keep it for screen readers only */
   .intro { left: 12px; right: 12px; width: auto; top: calc(var(--bar-h) + 12px); padding: 16px 18px; border-radius: 18px; }
   .intro h1 { font-size: 21px; }
   .intro p { font-size: 14px; margin-bottom: 10px; }
@@ -142,6 +142,20 @@ h2 { font-size: 21px; }
   .seal b { font-size: 16px; }
   .seal.returned { right: 10px; top: 44px; }
   .card { padding: 18px; }
+}
+/* The compact desk (the same condition as mobileMQ in review.js): no room for the line along the bottom. */
+@media (max-width: 820px), (max-height: 560px) {
+  .disclaimer { display: none; }
+  .pill { width: 1px; height: 1px; padding: 0; clip-path: inset(50%); }   /* the intro card says the same thing; keep it for screen readers only */
+}
+/* A short, wide window (a phone held sideways): a card across the top would leave no height for the desk, so it
+   stands at the right and the desk is drawn to the left of it. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .intro { left: auto; right: 12px; top: calc(var(--bar-h) + 10px); width: min(300px, 44vw); max-height: calc(100vh - var(--bar-h) - 20px); max-height: calc(100dvh - var(--bar-h) - 20px); padding: 14px 16px; border-radius: 16px; }
+  .intro h1 { font-size: 19px; }
+  .intro p { font-size: 13px; line-height: 1.5; margin-bottom: 8px; }
+  .intro .eyebrow { font-size: 12px; margin-bottom: 4px; }
+  .intro .btn { height: 42px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .steam, .seal.thump { animation: none; }

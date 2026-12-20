@@ -8,7 +8,9 @@
    ============================================================================================ */
 const $ = (s, r = document) => r.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const mobileMQ = matchMedia('(max-width: 820px)');
+// The compact desk: a window too narrow or too short for the whole desk. Only the two piles and the monitor are on it,
+// with larger labels, because it is drawn at about half size. The same condition is in review.css.
+const mobileMQ = matchMedia('(max-width: 820px), (max-height: 560px)');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- records ----------
@@ -174,7 +176,7 @@ function buildScene() {
     rect(d, -3000, backY, 7600, 900 - backY + 400, grad('vig', [[0, '#5a3c14', 0], [0.45, '#5a3c14', 0], [1, '#5a3c14', 0.36]], { cx: 800, cy: 780, r: 1350, gradientUnits: 'userSpaceOnUse' }));
     rect(d, -3000, backY, 7600, 34, grad('underpart', [[0, '#3c280a', 0.36], [1, '#3c280a', 0]]));
     S('ellipse', { cx: 800, cy: 548, rx: 330, ry: 52, fill: grad('glow', [[0, '#dbe7ff', 0.5], [1, '#dbe7ff', 0]], { r: 0.5 }) }, d);      // the monitor's light on the wood
-    // front edge of the desk top (it comes into view on a phone, where the frame sits a little lower)
+    // front edge of the desk top (it comes into view where the frame sits a little lower: on the compact desk, and in a small window)
     rect(d, -3000, 900, 7600, 5, '#f0dcb8'); rect(d, -3000, 905, 7600, 400, down('#c9ab7b', '#a88a5c')); }
 
   // wall clock, set to the real time
@@ -338,7 +340,7 @@ function buildScene() {
     t.el.addEventListener('click', fn);
     t.el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fn(); } });
   }
-  drawScreen(); fit(); refresh();
+  drawScreen(); refresh();
 }
 
 // A sheet of paper lying in its pile: slightly askew, k sheets up the stack. corner(u, v, drop) is a point of it, with
@@ -441,14 +443,31 @@ function drawClock() {
   dyn.pcTime.textContent = `${UTP.pad(d.getHours())}:${UTP.pad(d.getMinutes())}`;
 }
 
-// Frame the desk: fill the height, crop or extend the sides; when the window is too narrow for both trays, zoom
-// out to fit them and let the wall take the extra height.
+// Frame the desk. It fills the height below the header and is cropped or extended at the sides; a window too narrow
+// for both piles zooms out, and the wall takes the extra height. The two piles and the monitor are the controls, so
+// they also have to stay clear of the intro card, wherever the stylesheet has put it (top right, across the top on a
+// phone, down the right side on a phone held sideways): each is either below the card or to the left of it. The desk
+// moves left when that is enough, and is drawn smaller when it is not. The pile labels stay above the status pill.
 function fit() {
-  const W = innerWidth, H = innerHeight, minW = mobileMQ.matches ? 840 : 1240;
+  const W = innerWidth, H = innerHeight, compact = mobileMQ.matches;
   const bar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) || 0;
-  let s = (H - bar) / 900; if (W / s < minW) s = W / minW;      // the designed frame fits below the header, so the clock and window are not cut off by it
+  const LAB = compact ? 872 : 826, FOOT = compact ? 64 : 74;      // scene y of the lower edge of the pile labels, and how much desk is drawn below them
+  const pr = pill.getBoundingClientRect(), PILL = pr.height > 4 ? H - pr.top + 8 : 0;      // px the labels have to keep from the bottom edge (the pill is not shown on the compact desk)
+  // the largest scale at which the scene line y is still at or below the screen line py
+  const below = (y, py) => Math.min((H - py) / (LAB + FOOT - y), (H - py - PILL) / (LAB - y));
+  const s0 = Math.min(below(compact ? 50 : 0, bar), W / (compact ? 840 : 1240));      // the designed frame fits below the header, so the clock and window are not cut off by it (the compact desk keeps no bare wall above them)
+  const MON = 245, MON_Y = 180, PILES = compact ? 405 : 430, PILES_Y = 515;      // half the width of the monitor and of the two piles, and their upper edges
+  const card = intro.getBoundingClientRect(), under = card.bottom + 12, room = card.left - 12, EDGE = 8;
+  let s = 0, half = 0;      // half: half the width of what has to end to the left of the card (0: nothing has to)
+  for (const [k, h] of [
+    [below(MON_Y, under), 0],                                                               // everything below the card
+    [Math.min(below(PILES_Y, under), (room - EDGE) / (PILES + MON)), MON],                  // the piles below it, the monitor beside it
+    [(room - EDGE) / (2 * PILES), PILES],                                                   // everything beside it
+  ]) { const v = Math.min(s0, k); if (v > s + 1e-6) { s = v; half = h; } }
+  if (s < s0 * 0.8) { s = Math.max(s0 * 0.8, 0.05); half = 0; }      // no room at all (a very small window): a card over part of the desk is better than a desk too small to tap
+  const cx = half ? Math.min(W / 2, room - half * s) : W / 2;      // where the middle of the desk is drawn
   const vw = W / s, vh = H / s;
-  svg.setAttribute('viewBox', `${800 - vw / 2} ${900 - vh + (mobileMQ.matches ? 36 : 0)} ${vw} ${vh}`);   // on a phone, leave the tray labels clear of the bottom edge
+  svg.setAttribute('viewBox', `${800 - cx / s} ${LAB + Math.max(FOOT, PILL / s) - vh} ${vw} ${vh}`);
 }
 
 /* ---------- desk state → scene, intro card, status pill ---------- */
@@ -475,6 +494,7 @@ function refresh() {
       <p>${done.length ? `右邊的匣子裡有 ${done.length} 件已處理，可以點開查看或撤回。` : '這個身分目前沒有文件要看。'}${queue(other).length ? `另一個身分還有 ${queue(other).length} 件。` : ''}${PC_HINT}</p>
       <button class="btn ghost" id="btn-switch" type="button">換成${esc(ROLES[other].name)}</button>`;
   pill.textContent = q.length ? `待審 ${q.length} 件 · 點左邊的文件堆，或按 Enter 拿起最上面一件` : `沒有待審文件 · 已處理 ${done.length} 件`;
+  fit();      // the card has just changed height
 }
 function setRole(r) { if (current || busy || !ROLES[r] || r === rstate.role) return; rstate.role = r; store.setRole(r); refresh(); }
 function lockDesk(on) { for (const el of [$('#stage'), intro, pill, $('#topbar')]) el.inert = on; }
@@ -705,6 +725,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && !current && outbox.hidden && finder.hidden && (document.activeElement === document.body || !document.activeElement)) openTop();
 });
 addEventListener('resize', fit);
+document.fonts?.ready.then(fit);      // the card's heading is set in a web font, which changes its height when it arrives
 mobileMQ.addEventListener('change', buildScene);
 store.onChange(() => { if (!finder.hidden) renderFind(); else if (!current && !busy && outbox.hidden) refresh(); });      // a new application sent from another tab lands on the desk
 setInterval(drawClock, 20000);
