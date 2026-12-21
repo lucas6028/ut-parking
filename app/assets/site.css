@@ -52,7 +52,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .sitenav .disclaim { display: none; }
 .navbtn { display: none; flex: none; width: 40px; height: 40px; margin-right: -8px; border: 0; border-radius: 10px; background: none; place-items: center; }
 .navbtn:hover { background: var(--wash); }
-.navbtn span, .navbtn span::before, .navbtn span::after { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--ink); transition: transform .2s; }
+.navbtn span, .navbtn span::before, .navbtn span::after { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--ink); transition: transform .34s cubic-bezier(.22, 1, .36, 1), background-color .2s; }
 .navbtn span { position: relative; }
 .navbtn span::before, .navbtn span::after { content: ""; position: absolute; left: 0; }
 .navbtn span::before { top: -6px; }
@@ -66,8 +66,18 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
   .navbtn { display: grid; margin-left: auto; }
   .topbar > :not(.brand):not(.sitenav):not(.navbtn):not(.progress) { margin-left: auto; }
   .topbar > :not(.brand):not(.sitenav):not(.navbtn):not(.progress) + .navbtn { margin-left: 0; }
-  .sitenav { position: absolute; left: 0; right: 0; top: 100%; flex: none; display: none; background: #fff; border-bottom: 1px solid rgba(20, 27, 43, .1); box-shadow: 0 24px 40px -20px rgba(15, 30, 60, .3); }
-  .topbar.open .sitenav { display: block; }
+  /* The panel stays laid out and is shown or hidden with opacity and transform only, which the GPU composites: no frame
+     waits on layout or paint, and it can ease out as smoothly as it eases in. Visibility keeps it out of reach while closed. */
+  .sitenav { position: absolute; left: 0; right: 0; top: 100%; flex: none; display: block; background: #fff; border-bottom: 1px solid rgba(20, 27, 43, .1); box-shadow: 0 24px 40px -20px rgba(15, 30, 60, .3);
+    visibility: hidden; opacity: 0; transform: translateY(-10px); transform-origin: 50% 0;
+    transition: opacity .22s cubic-bezier(.4, 0, .2, 1), transform .22s cubic-bezier(.4, 0, .2, 1), visibility 0s linear .22s; }
+  .topbar.open .sitenav { visibility: visible; opacity: 1; transform: none;
+    transition: opacity .32s cubic-bezier(.22, 1, .36, 1), transform .42s cubic-bezier(.22, 1, .36, 1), visibility 0s; }
+  .sitenav li { opacity: 0; transform: translateY(-8px); transition: opacity .16s ease, transform .16s ease; }      /* rows leave together */
+  .topbar.open .sitenav li { opacity: 1; transform: none; transition: opacity .36s cubic-bezier(.22, 1, .36, 1), transform .46s cubic-bezier(.22, 1, .36, 1);
+    transition-delay: calc(var(--i, 5) * 35ms + 40ms); }      /* and arrive one after another */
+  .sitenav li:nth-child(1) { --i: 0; } .sitenav li:nth-child(2) { --i: 1; } .sitenav li:nth-child(3) { --i: 2; }
+  .sitenav li:nth-child(4) { --i: 3; } .sitenav li:nth-child(5) { --i: 4; }
   .sitenav ul { flex-direction: column; align-items: stretch; padding: 10px 12px 14px; gap: 2px; }
   .sitenav li { display: block; }
   .sitenav a { height: 48px; padding: 0 14px; border-radius: 12px; font-size: 17px; color: var(--ink); }
@@ -75,7 +85,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
   .sitenav .disclaim { display: block; padding: 12px 14px 0; font-size: 12px; color: var(--muted); }
   .brand small { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .navbtn span, .navbtn span::before, .navbtn span::after, .sitenav a { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .navbtn span, .navbtn span::before, .navbtn span::after, .sitenav a, .sitenav, .sitenav li, .topbar.open .sitenav, .topbar.open .sitenav li { transition: none; } .sitenav, .sitenav li { transform: none !important; } }
 .tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #fff1d6; color: #7a4b00; white-space: nowrap; font-weight: 400; }
 .tag.ok { background: #e1f2e8; color: #14603a; }
 .tag.bad { background: #fde7e4; color: #8f1d16; }
