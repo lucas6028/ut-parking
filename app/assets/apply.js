@@ -565,7 +565,7 @@ const SECTIONS = {
     <p class="bigid plate" id="done-id">${esc(state.submitted.id)}</p>
     <div id="done-chain">${chainBlock(state.submitted)}</div>
     <p class="note">本站是課程作品，紀錄只存在這個瀏覽器，不會真的送到學校。接下來<a id="link-review" href="review.html?id=${encodeURIComponent(state.submitted.id)}">到審核端處理這一筆</a>，結果會顯示在這裡和「我的申請」。</p>
-    <div class="acts"><a class="btn small" id="link-status" href="status.html">到我的申請</a><button class="btn ghost small" id="btn-track" type="button">在地圖上查詢</button><button class="btn ghost small" id="btn-again" type="button">再申請一筆</button></div>` },
+    <div class="acts"><a class="btn small" id="link-status" href="status.html">到我的申請</a><button class="btn ghost small" id="btn-again" type="button">再申請一筆</button></div>` },
 
   search: { len: () => total.search, name: '查詢進度', html: () => `
     <p class="eyebrow">03 · 行政大樓前</p>
@@ -804,7 +804,6 @@ flow.addEventListener('click', (e) => {
   else if (b.dataset.remove) { state.form.guests.splice(+b.dataset.remove, 1); touched.forEach((t) => t.startsWith('g-') && touched.delete(t)); renderGuests(); unlockFrom('guests'); renderSummary(); updateHud(); }
   else if (b.id === 'btn-submit') submit();
   else if (b.id === 'btn-again') again();
-  else if (b.id === 'btn-track') { state.query = state.submitted.id; setMode('search'); }
   else if (b.id === 'btn-signout') { session.signOut(); location.reload(); }
 });
 // Enter moves on: next field, then next step. Typing is never interpreted as a shortcut.

@@ -157,7 +157,7 @@ try {
   await sleep(600);
   await shot('08-parked.jpg');
 
-  await js(`document.getElementById('btn-track').click()`); await settle();
+  await js(`document.getElementById('btn-search').click()`); await settle();
   check('search: route switches to the office', (await secs()) === 'hero,login,choose,search' && near(await js(`__poc.cur`), P.total.search), `${await secs()} ${await js(`__poc.cur`)}`);
   check('search: own application found by number', await js(`document.getElementById('results').textContent.includes(${JSON.stringify(recId)})`));
   await setVal('#f-q', '1234xy');
