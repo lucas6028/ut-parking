@@ -290,6 +290,7 @@
   };
 
   /* ---------- shared pieces of the pages ---------- */
+  const REPO = 'https://github.com/lucas6028/ut-parking';
   const PAGES = [['apply.html', '開車申請'], ['form.html', '快速表單'], ['status.html', '我的申請'], ['review.html', '審核端']];
   const ui = {
     /** The site header, the same on every page: mark and name, the four pages, the signed-in account. Anything a
@@ -304,6 +305,7 @@
           <span class="wm"><b>臨時停車申請</b><small>臺北市立大學</small></span></a>
         <nav class="sitenav" data-gen aria-label="網站導覽"><ul id="navmenu">${PAGES.map(([href, name]) => `<li><a href="${href}"${href === current ? ' aria-current="page"' : ''}>${name}</a></li>`).join('')}
           ${user ? `<li class="acct"><span class="who" title="目前登入的帳號"><i aria-hidden="true">${esc(user.slice(0, 1).toUpperCase())}</i>${esc(user)}</span><button class="linkbtn" type="button" data-signout>登出</button></li>` : ''}
+          <li class="gh"><a href="${REPO}" target="_blank" rel="noopener" aria-label="在 GitHub 查看原始碼（另開新視窗）" title="GitHub 原始碼"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub 原始碼</span></a></li>
           <li class="disclaim">課程作品，非學校官方系統</li></ul></nav>`);
       bar.insertAdjacentHTML('beforeend', '<button class="navbtn" data-gen type="button" aria-label="選單" aria-expanded="false" aria-controls="navmenu"><span></span></button>');
       const btn = bar.querySelector('.navbtn');
