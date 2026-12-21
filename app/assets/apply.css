@@ -87,10 +87,11 @@ h2 { font-size: 23px; }
    itself when it is longer, its 下一步 row held at the bottom. goTo() swaps the sheets sideways (data-pos, set by
    placeSteps()) while the car drives to the next stop in the strip. */
 @media (max-width: 820px) {
-  main { position: fixed; left: 0; right: 0; top: 34vh; bottom: var(--kb, 0px); padding: 0; overflow: hidden; pointer-events: none; transition: top .2s ease; }
+  /* the sheet floats clear of the screen's edges: flush with the bottom it ran into Safari's toolbar, which takes its colour from whatever touches it */
+  main { position: fixed; left: 8px; right: 8px; top: 34vh; bottom: calc(var(--kb, 0px) + 10px); padding: 0; overflow: hidden; pointer-events: none; transition: top .2s ease; }
   .step, .step.hero {
     --pad: 20px; position: absolute; left: 0; right: 0; bottom: 0; display: block; max-width: 560px; max-height: 100%; min-height: 0; margin: 0 auto !important; padding: 0;
-    overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; background: #fff; border-radius: 20px 20px 0 0; box-shadow: 0 -10px 30px rgba(15, 30, 60, .22);
+    overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; background: #fff; border-radius: 20px; box-shadow: 0 1px 8px rgba(15, 30, 60, .28);
     visibility: hidden; transition: transform .35s ease, visibility 0s .35s;       /* a sheet stays visible until it has slid away */
   }
   .step[data-pos=before] { transform: translateX(-100vw); }
@@ -102,7 +103,8 @@ h2 { font-size: 23px; }
   /* the way forward stays in view at the bottom of the sheet; a row with only 上一步 in it waits at the end, out of the way of the step's own button */
   body:not(.kb) .nav:has([data-nav=next]:not([hidden])) { position: sticky; bottom: 0; }
   /* keyboard up (setKeyboard() in apply.js): the sheet takes the whole screen above the keyboard, over the map */
-  body.kb main { top: calc(var(--bar-h) + 8px); }
+  body.kb main { left: 0; right: 0; top: calc(var(--bar-h) + 8px); bottom: var(--kb, 0px); }
+  body.kb .step { border-radius: 20px 20px 0 0; }
   .scroll-only, .pill, .pill[hidden], .disclaimer { display: none; }       /* the scroll hints and the small print that would not fit */
   .steps-only { display: inline; }
   /* the map's buttons and scale bar share the strip; only the open colour panel reaches over a sheet */
