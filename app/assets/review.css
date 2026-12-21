@@ -288,14 +288,45 @@ h2 { font-size: 21px; }
   .seal b { font-size: 16px; }
   .seal.returned { right: 10px; top: 44px; }
   .card { padding: 18px; }
-  .card.find { --pad: 18px; }
+  /* The search window on a phone: a header with room to tap out, the count on a line of its own with the export under
+     it across the width, and each application a small card of its own: number and status on top, then when, who, which cars. */
+  .card.find { --pad: 16px; padding-top: 20px; border-radius: 20px; }
+  .findhead { padding-right: 60px; }
+  .findhead .eyebrow { margin-bottom: 2px; }
   .findhead h2 { font-size: 21px; }
-  .closex { top: 10px; right: 10px; }
-  .findcols .cols, #findlist summary { padding-left: 14px; padding-right: 14px; }
-  #findlist .more { padding: 0 14px 18px 44px; }
-  #findlist .rec > .btn { margin-left: 44px; }
-  .find .findrow { gap: 10px; }
+  .closex { top: 12px; right: 12px; width: 44px; height: 44px; background: var(--wash); color: var(--ink); }
+  .findtools { padding-top: 16px; }
+  .find .findrow { gap: 8px; }
   #btn-filter { padding: 0 14px; }
+  .findbar { padding: 16px var(--pad) 12px; gap: 8px; }
+  #find-count { flex: 1 1 auto; font-size: 14px; }
+  .findbar .ioacts { flex: 1 1 100%; margin-left: 0; order: 9; }
+  .findbar .ioacts .btn { flex: 1; height: 40px; }
+  .findbody { border: 0; border-radius: 0; overflow: visible; display: grid; gap: 10px; }
+  #findlist { display: grid; gap: 10px; }
+  #findlist .rec, #findlist .rec:first-child { border: 1.5px solid var(--line); border-radius: 14px; background: #fff; overflow: hidden; }
+  #findlist .rec:hover { background: #fff; }
+  #findlist .rec:has(details[open]) { border-color: #b9c6dd; background: #f8fafd; }
+  #findlist summary {
+    grid-template-columns: minmax(0, 1fr) auto 12px; grid-template-areas: "id st chev" "when when when" "what what what" "plates plates plates";
+    align-items: center; gap: 4px 10px; padding: 14px 14px 14px 16px;
+  }
+  #findlist summary > :nth-child(n + 3) { grid-column: auto; }
+  #findlist .chev { grid-area: chev; margin: 0 0 3px; justify-self: end; }
+  #findlist h3 { grid-area: id; font-size: 15px; }
+  #findlist .st { grid-area: st; justify-content: flex-end; }
+  #findlist .when { grid-area: when; margin-top: 6px; font-size: 13px; }
+  #findlist .what { grid-area: what; }
+  #findlist .what b { font-size: 14.5px; }
+  #findlist .plates { grid-area: plates; margin-top: 2px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+  #findlist .more { padding: 4px 16px 16px; border-top: 1px solid var(--line); }
+  #findlist .more .meta { margin-top: 12px; font-size: 13px; }
+  #findlist .rec > .btn { justify-self: stretch; height: 40px; margin: 0 14px 14px 16px; font-size: 14px; }
+  #findlist .empty { border: 1.5px dashed var(--line); border-radius: 14px; padding: 36px var(--pad); }
+  .findfoot { padding: 18px var(--pad) 20px; }
+  .findfoot .meta { flex-basis: 100%; }
+  .findfoot .ioacts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .findfoot .ioacts .btn { height: 40px; }
 }
 /* The compact desk (the same condition as mobileMQ in review.js): no room for the line along the bottom. */
 @media (max-width: 820px), (max-height: 560px) {
