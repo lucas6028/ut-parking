@@ -138,7 +138,7 @@
 .doc .rec details[open] summary::before { transform: translateY(-2px) rotate(45deg); }
 .doc .rec summary:hover { color: var(--brand); }
 .doc .rec details[open] summary { margin-bottom: 14px; }
-.rec-more { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; padding: 0 0 4px 20px; }
+.rec-more { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; padding: 18px 20px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; }
 .rec-more h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .rec-more > :last-child { grid-column: 1 / -1; }
 .doc dl.sum { grid-template-columns: 5em 1fr; gap: 6px 12px; margin: 0; font-size: 14px; }
@@ -150,6 +150,18 @@
 .doc .log { padding: 0; border-radius: 0; background: none; gap: 8px; }
 .doc .log li { grid-template-columns: 6.5em 1fr; gap: 12px; }
 .doc .rec > .acts { margin-top: 18px; }
+/* wider than a phone, the actions share the toggle's line at the right edge instead of trailing under the opened panel */
+@media (min-width: 521px) {
+  .doc .rec:has(> .acts) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .doc .rec:has(> .acts) > * { grid-column: 1 / -1; }
+  .doc .rec:has(> .acts) > details { grid-row: 9; }
+  .doc .rec:has(> .acts) > .acts { grid-row: 9; grid-column: 2; align-self: start; justify-content: flex-end; margin-top: 0; }
+  .doc .rec:has(> .acts) summary { min-height: 36px; }
+}
+/* in a record the withdraw action is one of the page's ordinary grey-outlined buttons, so a list of pending applications
+   is not a column of red; it turns red under the pointer, and the question it opens is red */
+.doc .rec > .acts > .btn.ghost.danger { margin-left: 0; padding: 0 14px; border-color: var(--edge); background: #fff; color: var(--ink); }
+.doc .rec > .acts > .btn.ghost.danger:hover, .doc .rec > .acts > .btn.ghost.danger:focus-visible { border-color: var(--bad); background: #fdf1ef; color: var(--bad); }
 .doc .confirm { gap: 10px; font-weight: 600; }
 #list .empty { padding: 36px 0 8px; }
 #list .empty p { margin: 0 0 10px; max-width: 34em; }
@@ -162,7 +174,7 @@
   .doc .sitefoot { padding: 18px 16px 32px; }
   .pagehead { margin-bottom: 26px; }
   .fs { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 26px 0 12px; }
-  .rec-more { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-left: 0; }
+  .rec-more { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
   .rec-more > :last-child { grid-column: auto; }
 }
 @media (max-width: 520px) {
