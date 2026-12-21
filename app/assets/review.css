@@ -60,6 +60,7 @@ h2 { font-size: 21px; }
   box-shadow: 0 30px 70px rgba(15, 30, 60, .38); font-size: 15px; line-height: 1.5; transform-origin: 50% 50%;
 }
 .sheet:focus { outline: none; }
+#find-title:focus, #out-title:focus { outline: none; }        /* focused by the script so a screen reader announces the window; nothing to click */
 .sheet header { text-align: center; margin-bottom: 14px; }
 .sheet header h2 { font-size: 21px; letter-spacing: .12em; margin: 0; }
 .sheet .docno { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }

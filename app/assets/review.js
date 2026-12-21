@@ -11,6 +11,8 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The compact desk: a window too narrow or too short for the whole desk. Only the two piles and the monitor are on it,
 // with larger labels, because it is drawn at about half size. The same condition is in review.css.
 const mobileMQ = matchMedia('(max-width: 820px), (max-height: 560px)');
+// A touch screen: focusing a text box there raises the on-screen keyboard over half the window, so nothing does it unasked.
+const touchMQ = matchMedia('(hover: none), (pointer: coarse)');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* ---------- records ----------
@@ -751,12 +753,14 @@ function renderFind() {
       ${mine ? `<button class="btn small" type="button" data-take="${esc(r.id)}">開啟審核${ic('go')}</button>` : ''}</article>`; }).join('')
     : `<p class="empty">${ic('none')}請更換關鍵字，或調整篩選條件。</p>`;
 }
+// Where the finder puts focus by itself: the search box on a desk with a keyboard, the window's title on a touch screen.
+const findStart = () => (touchMQ.matches ? $('#find-title') : $('#find-q')).focus({ preventScroll: true });
 function openFind() {
   if (busy || current || !outbox.hidden || !finder.hidden) return;
   $('#find-status').innerHTML = FILTERS.map(([k, name]) => `<button type="button" data-status="${k}" aria-pressed="false"><span class="dot ${TONE[k] || ''}"></span><span>${name}</span><i></i>${ic('tick')}</button>`).join('');
   $('#find-q').value = want.q; $('#find-date').value = want.date;
   findlist.textContent = ''; setFilters(false, false);      // rows opened last time start closed, and so does the filter
-  renderFind(); finder.hidden = false; finder.scrollTop = 0; $('#findbody').scrollTop = 0; pop($('.find', finder), dyn.screen); lockDesk(true); $('#find-q').focus({ preventScroll: true });
+  renderFind(); finder.hidden = false; finder.scrollTop = 0; $('#findbody').scrollTop = 0; pop($('.find', finder), dyn.screen); lockDesk(true); findStart();
 }
 function closeFind() { if (finder.hidden) return; finder.hidden = true; plan = null; showIO(''); setFilters(false, false); lockDesk(false); refresh(); dyn.pc.el.focus({ preventScroll: true }); }
 
@@ -811,7 +815,7 @@ finder.addEventListener('click', (e) => {
   else if (b.id === 'btn-filter') setFilters(fpop.hidden);
   else if (b.id === 'btn-filter-reset') { want.date = want.status = ''; $('#find-date').value = ''; renderFind(); }
   else if (b.dataset.drop) { want[b.dataset.drop] = ''; if (b.dataset.drop === 'date') $('#find-date').value = ''; renderFind(); fbtn.focus({ preventScroll: true }); }
-  else if (b.id === 'btn-find-clear') { want.q = want.date = want.status = ''; $('#find-q').value = $('#find-date').value = ''; renderFind(); $('#find-q').focus(); }
+  else if (b.id === 'btn-find-clear') { want.q = want.date = want.status = ''; $('#find-q').value = $('#find-date').value = ''; renderFind(); findStart(); }
   else if (b.id === 'btn-find-close') closeFind();
   else if (b.id === 'btn-export') save(`臨時停車申請_${stampDay()}.csv`, UTP.csv.export(listed));
   else if (b.id === 'btn-template') save('臨時停車申請_匯入範本.csv', UTP.csv.template());
@@ -820,7 +824,7 @@ finder.addEventListener('click', (e) => {
   else if (b.id === 'btn-import-go') {
     const made = plan ? store.importAll(plan.ready) : [];
     plan = null; showIO(`<p class="okline">${ic('ok')}已匯入 ${made.length} 件（${cars(made)} 輛車），已列入單位主管待審文件。</p>`);
-    renderFind(); $('#findbody').scrollTop = 0; $('#find-q').focus({ preventScroll: true });
+    renderFind(); $('#findbody').scrollTop = 0; findStart();
   }
   else if (b.dataset.take) { const id = b.dataset.take; closeFind(); openSheet(queue().find((r) => r.id === id)); }
 });
