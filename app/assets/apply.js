@@ -570,8 +570,8 @@ const SECTIONS = {
   search: { len: () => total.search, name: '查詢進度', html: () => `
     <p class="eyebrow">03 · 行政大樓前</p>
     <h2>查詢申請進度</h2>
-    <p class="note">只會列出目前登入的帳號在這個瀏覽器送出的申請，以及示範資料。完整清單在<a href="status.html">我的申請</a>。</p>
-    <label class="field"><span class="lab">申請編號或車號</span><input id="f-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="例：UT-DEMO-101 或 ABC-1234" value="${esc(state.query)}"></label>
+    <p class="note">下面是這個帳號最需要留意的一筆申請：有退回的先列，其次是簽核中最新的一筆。要修改、撤回或看完整清單，請到<a href="status.html">我的申請</a>。</p>
+    <label class="field"><span class="lab">用申請編號或車號篩選</span><input id="f-q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="例：UT-DEMO-101 或 ABC-1234" value="${esc(state.query)}"></label>
     <div id="results" aria-live="polite"></div>` },
 };
 
@@ -696,14 +696,29 @@ function renderSummary() {
   const btn = $('#btn-submit'); if (btn) btn.disabled = !(allOK() && f.agree) || !!state.submitted;
   layout();
 }
+// With nothing typed, the stop shows one application in full: one sent back if there is any (it needs the applicant),
+// else the newest still being signed, else the newest. One line counts what else is open. Typing filters, as before.
+const RANK = { returned: 0, head: 1, office: 1, done: 2, withdrawn: 3 };
+const recCard = (r) => `<article class="rec"><h3><span class="plate">${esc(r.id)}</span>${ui.tag(r)}${r.demo ? '<span class="tag muted">示範資料</span>' : ''}</h3>
+      <p class="meta">${dateRange(r)}　${esc(r.event)}　${esc(r.campus)}<br>車號：${r.guests.map((g) => `<span class="plate">${esc(g.plate)}</span>`).join('、')}</p>${chainBlock(r)}</article>`;
 function renderResults() {
   const box = $('#results'); if (!box) return;
   const q = state.query.trim();
-  if (!q) { box.innerHTML = `<p class="note">輸入後即時顯示結果。可以先用示範編號 <span class="plate">UT-DEMO-101</span> 試試。</p>`; layout(); return; }
+  if (!q) {
+    const own = store.mine(state.user).sort((a, b) => (RANK[UTP.statusOf(a).key] - RANK[UTP.statusOf(b).key]) || (a.createdAt < b.createdAt ? 1 : -1));
+    box.innerHTML = own.length
+      ? recCard(own[0]) + (() => {
+        const rest = own.slice(1).map((r) => UTP.statusOf(r).key), back = rest.filter((k) => k === 'returned').length, wait = rest.filter((k) => k === 'head' || k === 'office').length;
+        const open = [back && `${back} 筆退回`, wait && `${wait} 筆簽核中`].filter(Boolean).join('、');
+        return `<p class="note">${open ? `另有 ${open}。` : `共 ${own.length} 筆。`}${own.length > 1 ? '<a href="status.html">到我的申請看全部</a>' : ''}</p>`;
+      })()
+      : `<p class="note"><strong>帳號「${esc(state.user || '')}」在這個瀏覽器還沒有送出過申請。</strong>想先看看畫面，可以輸入示範編號 <span class="plate">UT-DEMO-101</span>。</p>
+        <div class="acts"><button class="btn small" type="button" data-mode="apply">改為申請臨停</button></div>`;
+    layout(); return;
+  }
   const hit = store.find(q, myRecords());
-  box.innerHTML = hit.length ? hit.map((r) => `<article class="rec"><h3><span class="plate">${esc(r.id)}</span>${ui.tag(r)}${r.demo ? '<span class="tag muted">示範資料</span>' : ''}</h3>
-      <p class="meta">${dateRange(r)}　${esc(r.event)}　${esc(r.campus)}<br>車號：${r.guests.map((g) => `<span class="plate">${esc(g.plate)}</span>`).join('、')}</p>${chainBlock(r)}</article>`).join('')
-    : `<p class="note warn">找不到符合「${esc(q)}」的申請。只查得到帳號「${esc(state.user || '')}」在這個瀏覽器送出的申請。</p>`;
+  box.innerHTML = hit.length ? hit.map(recCard).join('')
+    : `<p class="note warn">找不到符合「${esc(q)}」的申請。只查得到帳號「${esc(state.user || '')}」在這個瀏覽器送出的申請，以及示範資料。</p>`;
   layout();
 }
 function showErr(el) {
