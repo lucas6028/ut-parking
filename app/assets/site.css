@@ -105,6 +105,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .okline { margin: 12px 0 0; font-weight: 700; color: var(--ok); }
 .plate { font-family: ui-monospace, Consolas, monospace; font-weight: 700; letter-spacing: .08em; }
 ol.rules { margin: 0 0 12px; padding-left: 20px; font-size: 14px; color: var(--muted); }
+/* the rules are their own block under their own name, ruled off from the summary above and the consent below */
+.rulebox { margin: 16px 0; padding: 14px 0 2px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.rulebox h3 { margin: 0 0 6px; font-size: 15px; }
 
 /* ---------- form fields ---------- */
 .field { display: block; margin: 0 0 12px; }

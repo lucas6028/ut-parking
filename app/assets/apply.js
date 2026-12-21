@@ -555,7 +555,7 @@ const SECTIONS = {
     <p class="eyebrow">06 · 公誠樓東側</p>
     <h2>確認後送出</h2>
     <div id="summary"></div>
-    <ol class="rules"><li>車輛請依規定路線及限速行駛，並停放於停車格內；違規者日後不再受理申請。</li><li>本校僅提供停車空間，不負車輛保管責任。</li></ol>
+    <section class="rulebox" aria-labelledby="rules-h"><h3 id="rules-h">注意事項</h3><ol class="rules"><li>車輛請依規定路線及限速行駛，並停放於停車格內；違規者日後不再受理申請。</li><li>本校僅提供停車空間，不負車輛保管責任。</li></ol></section>
     <label class="agree"><input type="checkbox" id="f-agree" ${state.form.agree ? 'checked' : ''}><span>我已確認車號正確，並同意上述注意事項。</span></label>
     <button class="btn" id="btn-submit" type="button" disabled>送出申請</button>` },
 

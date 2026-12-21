@@ -53,8 +53,9 @@
         ${part('三', '貴賓名單', '本校採車牌辨識系統，請務必確認車號正確。', `
           <div id="guest-list"></div>
           <button class="btn ghost small" id="btn-add" type="button">＋ 再加一輛</button>`)}
-        ${part('四', '確認送出', '', `
-          <ol class="rules"><li>車輛請依規定路線及限速行駛，並停放於停車格內；違規者日後不再受理申請。</li><li>本校僅提供停車空間，不負車輛保管責任。</li></ol>
+        ${part('四', '注意事項', '', `
+          <ol class="rules"><li>車輛請依規定路線及限速行駛，並停放於停車格內；違規者日後不再受理申請。</li><li>本校僅提供停車空間，不負車輛保管責任。</li></ol>`)}
+        ${part('五', '確認送出', '', `
           <label class="agree"><input type="checkbox" id="f-agree"><span>我已確認車號正確，並同意上述注意事項。</span></label>
           <p class="note warn" id="form-err" role="alert" hidden></p>
           <button class="btn" id="btn-submit" type="submit">${editing ? '重新送出' : '送出申請'}</button>`)}
