@@ -36,7 +36,7 @@ try {
   // ---- pick up, put back ----
   await mouse('#in-hot .sheets'); await idle();
   check('open: a mouse click on the stack brings up the top application', (await js(`__rev.current`)) === 'UT-DEMO-101' && !(await js(`document.getElementById('review').hidden`)) && (await js(`document.getElementById('paper-id').textContent`)) === 'UT-DEMO-101');
-  check('open: focus moves to the sheet and the desk behind is inert', await js(`document.activeElement.id === 'sheet' && document.getElementById('stage').inert && document.getElementById('topbar').inert`));
+  check('open: focus moves to the sheet, the desk behind is inert, and the header stays live with the role switch disabled', await js(`document.activeElement.id === 'sheet' && document.getElementById('stage').inert && !document.getElementById('topbar').inert && [...document.querySelectorAll('.roles [data-role]')].every((b) => b.disabled)`));
   check('open: the stack shows one sheet fewer while it is in hand', await js(`document.querySelectorAll('#in-hot .sheets > polygon[stroke-width="1"][fill="#fffdf7"]').length === 2`));
   check('open: sheet sits fully inside the window beside the panel', await js(`(() => { const s = document.getElementById('sheet').getBoundingClientRect(), p = document.getElementById('panel').getBoundingClientRect(); return s.left >= 0 && p.right <= innerWidth && s.right <= p.left; })()`));
   await sleep(200); await shot('r02-reading.jpg');

@@ -536,8 +536,17 @@ function refresh() {
   pill.textContent = q.length ? `待審 ${q.length} 件 · 請點選左側待審文件，或按 Enter 開始審核` : `目前無待審文件 · 已處理 ${done.length} 件`;
   fit();      // the card has just changed height
 }
-function setRole(r) { if (current || busy || !ROLES[r] || r === rstate.role) return; rstate.role = r; store.setRole(r); refresh(); }
-function lockDesk(on) { for (const el of [$('#stage'), intro, pill, $('#topbar')]) el.inert = on; }
+function setRole(r) {
+  if (current || busy || !ROLES[r] || r === rstate.role) return;
+  rstate.role = r; store.setRole(r); refresh();
+  if (!finder.hidden) renderFind(); else if (!outbox.hidden) renderOut();      // a list that is open shows the new desk's rows and actions
+}
+// The desk behind an open window is out of reach. The header is not part of the desk: its links stay live, and the role
+// switch is only disabled while a sheet is in hand, because that sheet belongs to the role that opened it.
+function lockDesk(on) {
+  for (const el of [$('#stage'), intro, pill]) el.inert = on;
+  for (const b of document.querySelectorAll('.roles [data-role]')) b.disabled = !!current;
+}
 
 /* ---------- the sheet in hand ---------- */
 function sealHTML(l, fresh) {
