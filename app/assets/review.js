@@ -73,11 +73,19 @@ const blob = (p, x, y, rad, tone, rot = 0) => {
 const SHEET_W = 330, SHEET_D = 460, SHEET_Z = 380, GAP = 7, BOARD = 7;      // BOARD: thickness of the clipboard under each pile
 let TRAY = 330, PILE = 0, dyn = {};      // TRAY: how far each pile lies to the side of the chair; PILE: how far back
 // The other things on the desk and the wall answer a click with a small movement of their own (the mug is lifted, the
-// stamp is inked, a pinned note swings). They are not controls: nothing about an application depends on them, so they
+// stamp is inked, a pen is drawn from the cup, a pinned note swings on its pin). They are not controls: nothing about an application depends on them, so they
 // stay out of the tab order and hidden from screen readers, and they keep still when reduced motion is asked for.
 // play() runs one movement on a part (origin: the scene point it turns about); toy() starts it on a click, unless the
 // last one is still running.
-const play = (el, frames, duration, origin, easing = 'ease-in-out') => { if (origin) el.style.transformOrigin = `${origin[0]}px ${origin[1]}px`; return el.animate(frames.map((transform) => ({ transform })), { duration, easing }); };
+// The origin is handed to the browser measured from the part's own box (transform-box: fill-box). Measured from the
+// drawing's origin it is not the same point in every browser once the viewBox does not start at 0 0, which fit() sees
+// to: the part then turns about a point somewhere else in the room and is carried off across the desk.
+const play = (el, frames, duration, origin, easing = 'ease-in-out', delay = 0) => {
+  if (origin) { const b = el.getBBox(); el.style.transformBox = 'fill-box'; el.style.transformOrigin = `${(origin[0] - b.x).toFixed(2)}px ${(origin[1] - b.y).toFixed(2)}px`; }
+  return el.animate(frames.map((transform) => ({ transform })), { duration, easing, delay });
+};
+// something that was nudged and settles: it leans by `deg`, swings back by less each time and comes to rest
+const settle = (deg) => ['none', ...[1, -0.6, 0.3, -0.12].map((k) => `rotate(${(deg * k).toFixed(2)}deg)`), 'none'];
 function toy(hit, run) { let a = null; hit.classList.add('toy'); hit.addEventListener('click', () => { if (reduceMotion || a?.playState === 'running') return; a = run(); }); }
 let blindDown = false;      // the roller blind stays where it was left when the desk is drawn again
 
@@ -243,13 +251,17 @@ function buildScene() {
     shadow(c, X, Z, 42);
     const t = cyl(c, X, Z, 40, 0, 96, round('#013893'), '#0a3f9c');
     S('ellipse', { cx: t.cx, cy: t.cy + 1, rx: t.rx * 0.86, ry: t.ry * 0.82, fill: '#00173f' }, c);
-    const pens = S('g', {}, c);
+    // Each pen is a part of its own and is drawn longer than it shows: the rest of it is down in the cup, cut off at the
+    // near rim, and comes into view when the pen is drawn out. A click draws out one pen, the next one each time, and
+    // lets it slide back.
+    S('path', { d: `M${t.cx - t.rx - 40} ${t.cy - 200}H${t.cx + t.rx + 40}V${t.cy}H${t.cx + t.rx}A${t.rx} ${t.ry} 0 0 1 ${t.cx - t.rx} ${t.cy}H${t.cx - t.rx - 40}Z` }, S('clipPath', { id: 'cupmouth' }, defs));
+    const incup = S('g', { 'clip-path': 'url(#cupmouth)' }, c), each = []; let next = 0;
     for (const [dx, lean, len, col, cap] of [[-10, -9, 50, '#e8553d', '#fff'], [-2, 2, 60, '#141b2b', '#9aa3a8'], [7, 10, 46, '#4a7fb5', '#fff'], [12, 16, 54, '#e9b949', '#f3d9b0']]) {
-      const x0 = t.cx + dx, y0 = t.cy + 2, x1 = x0 + lean, y1 = y0 - len;
-      S('path', { d: `M${x0} ${y0}L${x1} ${y1}`, stroke: col, 'stroke-width': 5, 'stroke-linecap': 'round' }, pens);
-      S('path', { d: `M${x0 + lean * 0.8} ${y0 - len * 0.8}L${x1} ${y1}`, stroke: cap, 'stroke-width': 5, 'stroke-linecap': 'round' }, pens);
-      S('path', { d: `M${x0 - 1.4} ${y0}L${x1 - 1.4} ${y1}`, stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1.2 }, pens); }
-    toy(c, () => play(pens, ['none', 'rotate(8deg)', 'rotate(-7deg)', 'rotate(4deg)', 'rotate(-2deg)', 'none'], 700, [t.cx, t.cy + 2]));      // a click: the pens rattle in the cup
+      const x0 = t.cx + dx, y0 = t.cy + 2, x1 = x0 + lean, y1 = y0 - len, pen = S('g', {}, incup); each.push([pen, `translate(${(lean * 0.5).toFixed(1)}px, ${(-len * 0.5).toFixed(1)}px)`]);
+      S('path', { d: `M${x0 - lean * 0.6} ${y0 + len * 0.6}L${x1} ${y1}`, stroke: col, 'stroke-width': 5, 'stroke-linecap': 'round' }, pen);
+      S('path', { d: `M${x0 + lean * 0.8} ${y0 - len * 0.8}L${x1} ${y1}`, stroke: cap, 'stroke-width': 5, 'stroke-linecap': 'round' }, pen);
+      S('path', { d: `M${x0 - lean * 0.6 - 1.4} ${y0 + len * 0.6}L${x1 - 1.4} ${y1}`, stroke: 'rgba(255,255,255,.3)', 'stroke-width': 1.2 }, pen); }
+    toy(c, () => { const [pen, out] = each[next++ % each.length]; return play(pen, ['none', out, out, 'none'], 1100); });
     S('path', { d: `M${t.cx - t.rx} ${t.cy}A${t.rx} ${t.ry} 0 0 0 ${t.cx + t.rx} ${t.cy}`, fill: 'none', stroke: '#3a6bc4', 'stroke-width': 2.2 }, c); }      // near rim, in front of the pens
   { const c = g(), X = 640, Z = 1000;
     shadow(c, X, Z, 70);
@@ -258,10 +270,12 @@ function buildScene() {
     const t = cyl(c, X, Z, 66, 98, 114, round('#f6f4ec'), '#fbfaf5');
     S('ellipse', { cx: t.cx, cy: t.cy + 1, rx: t.rx * 0.86, ry: t.ry * 0.8, fill: '#5a4632' }, c);
     const leaves = [[-30, -30, 31, '#5d9d63'], [28, -36, 33, '#6fa863'], [-2, -68, 31, '#83bb72'], [-34, -66, 20, '#6fa863'], [30, -78, 19, '#5d9d63'], [-2, -24, 26, '#9cc28a']];
-    const crown = S('g', {}, c);
-    for (const [dx, dy] of leaves) S('path', { d: `M${t.cx} ${t.cy}Q${t.cx + dx * 0.2} ${t.cy + dy * 0.7} ${t.cx + dx} ${t.cy + dy}`, fill: 'none', stroke: '#4f7f4a', 'stroke-width': 3, 'stroke-linecap': 'round' }, crown);
-    leaves.forEach(([dx, dy, rad, col], i) => blob(crown, t.cx + dx, t.cy + dy, rad, col, i));
-    toy(c, () => play(crown, ['none', 'rotate(6deg)', 'rotate(-4deg)', 'rotate(2.5deg)', 'rotate(-1deg)', 'none'], 1500, [t.cx, t.cy])); }      // a click: the leaves sway
+    // every stem and every crown of leaves is its own part, so that each can bend from the soil by itself (the stems stay
+    // behind all the leaves, as they were drawn)
+    const stems = leaves.map(([dx, dy]) => S('path', { d: `M${t.cx} ${t.cy}Q${t.cx + dx * 0.2} ${t.cy + dy * 0.7} ${t.cx + dx} ${t.cy + dy}`, fill: 'none', stroke: '#4f7f4a', 'stroke-width': 3, 'stroke-linecap': 'round' }, c));
+    const crowns = leaves.map(([dx, dy, rad, col], i) => { const l = S('g', {}, c); blob(l, t.cx + dx, t.cy + dy, rad, col, i); return l; });
+    // a click: the plant is brushed and its leaves give, the long stems more than the short ones and a moment later
+    toy(c, () => leaves.map(([, dy], i) => [stems[i], crowns[i]].map((el) => play(el, settle(1.2 - dy / 22), 1500, [t.cx, t.cy], 'ease-in-out', -dy * 2.2)).pop()).pop()); }
 
   // desk calendar open at today
   { const c = g(), X0 = 810, X1 = 990, now = new Date();
