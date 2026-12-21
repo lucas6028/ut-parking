@@ -595,7 +595,7 @@ function campusFurniture(data, mainSpot, title, { keepFree = null, skipGateNear 
     default: new THREE.MeshStandardMaterial(),
   }, null, 'gardenlamp');
   // flagpoles in front of the assembly stage, facing the sports field
-  const stage = data.buildings.find((b) => b.name === '集會台');
+  const stage = data.buildings.find((b) => b.name === '司令台');
   const track = data.areas.find((a) => a.kind === 'track' && data.campusRings.some((ring) => pointInRing(a.outer[0][0], ring)));
   if (stage && track) {
     const sc = stage.c;

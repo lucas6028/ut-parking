@@ -245,7 +245,7 @@ def build(campus):
         if min_h is None and t.get('building:min_level'):
             min_h = num(t.get('building:min_level')) * floor_h
         out['buildings'].append({
-            'id': key, 'name': t.get('name', ''), 'type': t.get('building') or 'part',
+            'id': key, 'name': ov.get('rename') or t.get('name', ''), 'type': t.get('building') or 'part',
             'outer': norm(rec['outer'][0]), 'holes': [norm(r, ccw=False) for r in rec['inner']] + [norm(r, ccw=False) for r in rec['outer'][1:] if False],
             'extraOuter': [norm(r) for r in rec['outer'][1:]],
             'h': r2(height), 'minH': r2(min_h or 0), 'levels': levels, 'floorH': floor_h, 'hSrc': h_src,

@@ -336,7 +336,7 @@ const GARAGE = { x0: 106.5, x1: 110.5, top: -55.2, mouth: -47, end: -43, h: 3.6,
       const c1 = spot(); if (c1) box(c1, 4.2, 3, shade(tone, 0.9));
       const c2 = spot(); if (c2) for (const e of [-1.1, 1.1]) { const [X, Y] = W([c2[0] + e * bx.ux, c2[1] + e * bx.uy]); S('circle', { cx: X + 2, cy: Y + 3, r: 0.85 * U, fill: 'rgba(30,40,35,.2)' }, bld); S('circle', { cx: X, cy: Y, r: 0.85 * U, fill: '#e9ecee', stroke: '#b9c0c6', 'stroke-width': 1.5 }, bld); }
       if (bx.ha > 12) { const c3 = spot(); if (c3) for (const e of [-1.6, 0, 1.6]) box([c3[0] + e * bx.ux, c3[1] + e * bx.uy], 1.1, 0.9, '#c4cace'); } }
-    if (b.n) { const [x, y] = W(labelAt), small = ['警衛室', '集會台', '體育器材室', '地下學生餐廳'].includes(b.n); S('text', { x, y: y + 8, 'text-anchor': 'middle', 'font-size': small ? 15 : 24, fill: 'rgba(20,30,26,.82)', stroke: 'rgba(255,255,255,.6)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, labels).textContent = SHORT[b.n] || b.n; }
+    if (b.n) { const [x, y] = W(labelAt), small = ['警衛室', '司令台', '體育器材室', '地下學生餐廳'].includes(b.n); S('text', { x, y: y + 8, 'text-anchor': 'middle', 'font-size': small ? 15 : 24, fill: 'rgba(20,30,26,.82)', stroke: 'rgba(255,255,255,.6)', 'stroke-width': 4, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }, labels).textContent = SHORT[b.n] || b.n; }
   });
 
   // canopy over the ramp mouth, leaning like the buildings: a striped header beam facing the driver, a flat roof behind it

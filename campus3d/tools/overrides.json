@@ -26,7 +26,7 @@
       "style": {"v": "green_roof", "src": "est"}},
     "w1106752401": {"floors": {"v": 2, "src": "est"}, "floorH": {"v": 3.3, "src": "est"}, "style": {"v": "plain_white", "src": "est"}},
     "w1106752402": {"floors": {"v": 1, "src": "est"}, "floorH": {"v": 3.3, "src": "est"}, "style": {"v": "plain_white", "src": "est"}},
-    "w247442014": {"name": "集會台", "height": {"v": 4.8, "src": "est"}, "style": {"v": "stage", "src": "est (open stage beside the track)"}},
+    "w247442014": {"name": "司令台", "rename": "司令台", "height": {"v": 4.8, "src": "est"}, "style": {"v": "stage", "src": "est (open stage beside the track)"}},
     "w1543182253": {"name": "警衛室", "height": {"v": 3.4, "src": "est"}, "style": {"v": "plain_white", "src": "est"}},
     "w253163852": {"name": "體育器材室", "height": {"v": 3.2, "src": "est"}, "style": {"v": "plain_white", "src": "est"}}
   },
