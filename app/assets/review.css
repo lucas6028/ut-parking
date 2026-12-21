@@ -70,14 +70,14 @@ h2 { font-size: 21px; }
 .sheet table.form th { width: 88px; }
 .sheet h3 { font-size: 15px; margin: 0 0 6px; }
 .sheet h3 small { font-weight: 400; color: var(--muted); }
-.sheet td.flag { background: #fff3d6; box-shadow: inset 0 -3px 0 #e0a100; }
+.sheet td.flag { background: #fdf0eb; box-shadow: inset 0 -3px 0 var(--accent); }
 .sheet td .plate { font-size: 17px; }
 .signs { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--ink); margin-bottom: 12px; }
 .signs > div { min-height: 118px; padding: 6px 10px 10px; border-left: 1.5px solid var(--ink); position: relative; font-size: 13px; }
 .signs > div:first-child { border-left: 0; }
 .signs strong { display: block; font-size: 13px; margin-bottom: 4px; }
 .signs .wait { color: #9aa6a1; }
-.signs .now { outline: 2.5px dashed #e0a100; outline-offset: -5px; }
+.signs .now { outline: 2.5px dashed var(--brand); outline-offset: -5px; }
 .sheet ol.rules { margin: 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
 .seal {
   display: inline-grid; place-items: center; align-content: center; width: 84px; height: 84px; margin: 2px 0 0 6px; border: 3px solid var(--accent); border-radius: 50%;
@@ -97,7 +97,7 @@ h2 { font-size: 21px; }
 .checks li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
 .checks li::before { content: "✓"; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e1f2e8; color: var(--ok); font-weight: 700; font-size: 13px; }
 .checks li.bad { color: var(--warn); font-weight: 700; }
-.checks li.bad::before { content: "!"; background: #ffe6b0; color: #6b4300; }
+.checks li.bad::before { content: "!"; background: #fbdcd1; color: var(--warn); }
 .fine { font-size: 12.5px; color: var(--muted); margin: 0 0 14px !important; }
 .field { display: block; margin: 0 0 8px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
@@ -167,7 +167,7 @@ h2 { font-size: 21px; }
 .statlist button { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto 16px; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: 14.5px; white-space: nowrap; text-align: left; transition: background-color .12s; }
 .statlist button:hover { background: var(--wash); }
 .statlist .dot, .stattrig .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #c3cbd9; }
-.statlist .dot.wait, .stattrig .dot.wait { background: #e0a100; }
+.statlist .dot.wait, .stattrig .dot.wait { background: var(--brand); }
 .statlist .dot.ok, .stattrig .dot.ok { background: var(--ok); }
 .statlist .dot.bad, .stattrig .dot.bad { background: var(--bad); }
 .statlist .dot.muted, .stattrig .dot.muted { background: #9aa6b8; }

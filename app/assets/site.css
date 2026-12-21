@@ -4,7 +4,7 @@
    Green stays only where it means "done". */
 :root {
   --ink: #141b2b; --muted: #5a6478; --line: #d0d6e0; --brand: #013893; --brand-2: #012a70;
-  --accent: #e8553d; --paper: rgba(255, 255, 255, .95); --bad: #b3261e; --ok: #1b7a4a; --warn: #8a5a00;
+  --accent: #e8553d; --paper: rgba(255, 255, 255, .95); --bad: #b3261e; --ok: #1b7a4a; --warn: #9a3517;
   --wash: #f3f5f9; --ground: #fff; --bar-h: 60px;
   color-scheme: light;
 }
@@ -86,10 +86,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
   .brand small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .navbtn span, .navbtn span::before, .navbtn span::after, .sitenav a, .sitenav, .sitenav li, .topbar.open .sitenav, .topbar.open .sitenav li { transition: none; } .sitenav, .sitenav li { transform: none !important; } }
-.tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #fff1d6; color: #7a4b00; white-space: nowrap; font-weight: 400; }
+.tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #e6edf9; color: var(--brand); white-space: nowrap; font-weight: 400; }
 .tag.ok { background: #e1f2e8; color: #14603a; }
 .tag.bad { background: #fde7e4; color: #8f1d16; }
-.tag.wait { background: #fff1d6; color: #7a4b00; }
+.tag.wait { background: #e6edf9; color: var(--brand); }
 .tag.muted { background: #e9eeec; color: var(--muted); }
 
 /* ---------- buttons ---------- */
@@ -110,7 +110,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 /* ---------- text blocks ---------- */
 .eyebrow { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--brand); }
 .note { font-size: 13px; color: var(--muted); background: var(--wash); border-radius: 10px; padding: 8px 12px; margin: 0 0 14px; }
-.note.warn { background: #fff5e0; color: #6b4300; }
+.note.warn { background: #fdf0eb; color: var(--warn); }
 .note.bad { background: #fde7e4; color: #8f1d16; }
 .okline { margin: 12px 0 0; font-weight: 700; color: var(--ok); }
 .plate { font-family: ui-monospace, Consolas, monospace; font-weight: 700; letter-spacing: .08em; }
@@ -212,13 +212,22 @@ input.plate { font-size: 19px; text-transform: uppercase; }
 .tp-opt[aria-selected=true] small { color: inherit; font-weight: 400; }
 
 /* ---------- an application and its sign-off chain ---------- */
-.chain { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
-.chain li { display: flex; align-items: center; gap: 10px; font-size: 15px; }
-.chain li::before { content: ""; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); background: #fff; }
+/* a vertical timeline: a dot per step, a rail joining it to the next, the state under the step's name */
+.chain { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 0; }
+.chain li { position: relative; display: block; padding: 0 0 16px 30px; font-size: 15px; line-height: 1.35; }
+.chain li:last-child { padding-bottom: 0; }
+.chain li::before { content: ""; position: absolute; z-index: 1; top: 0; left: 0; box-sizing: border-box; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); background: #fff; }
+.chain li::after { content: ""; position: absolute; top: 18px; bottom: 0; left: 8px; width: 2px; background: var(--line); }
+.chain li:last-child::after { display: none; }
 .chain li.done::before { background: var(--ok); border-color: var(--ok); box-shadow: inset 0 0 0 3px #fff; }
-.chain li.now::before { border-color: #c98300; background: #ffd27a; }
+.chain li.done::after { background: var(--ok); }
+.chain li.now::before { border-color: var(--brand); background: #fff; box-shadow: 0 0 0 4px rgba(1, 56, 147, .14); }
 .chain li.stop::before { border-color: var(--bad); background: #f7b9b3; }
-.chain li em { margin-left: auto; font-style: normal; font-size: 13px; color: var(--muted); }
+.chain li em { display: block; margin-top: 2px; font-style: normal; font-size: 13px; color: var(--muted); }
+.chain li.done, .chain li.now, .chain li.stop { font-weight: 600; }
+.chain li.done em, .chain li.now em, .chain li.stop em { font-weight: 400; }
+.chain li.now em { color: var(--brand); }
+.chain li.stop em { color: var(--bad); }
 .rec { border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 10px; background: #fff; }
 .rec h3 { margin: 0 0 4px; font-size: 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rec .meta { font-size: 14px; color: var(--muted); margin: 0 0 8px; }

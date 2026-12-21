@@ -45,13 +45,13 @@
 
 /* what the page has to tell you: plain small print, or a ruled box when something needs doing */
 .doc .note { margin: 0 0 16px; padding: 0; border-radius: 0; background: none; font-size: 14px; color: var(--muted); }
-.doc .note.warn, .doc .note.bad { padding: 10px 14px; border: 1px solid #ead7a4; border-radius: 6px; background: #fffaf0; color: #6b4300; }
+.doc .note.warn, .doc .note.bad { padding: 10px 14px; border: 1px solid #f2cbbd; border-radius: 6px; background: #fdf0eb; color: var(--warn); }
 .doc .note.bad { border-color: #efc3bd; background: #fef6f5; color: #8f1d16; }
 .doc .okline { margin: 0 0 16px; font-size: 14px; font-weight: 600; }
 .doc .eyebrow { margin: 0 0 6px; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--ok); }
 
 /* state in words, with a dot of its colour in front */
-.doc .tag { display: inline-flex; align-items: center; gap: 7px; padding: 0; border-radius: 0; background: none; font-size: 14px; font-weight: 600; color: #8a5a00; }
+.doc .tag { display: inline-flex; align-items: center; gap: 7px; padding: 0; border-radius: 0; background: none; font-size: 14px; font-weight: 600; color: var(--brand); }
 .doc .tag::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .doc .tag.ok { color: var(--ok); }
 .doc .tag.bad { color: var(--bad); }
@@ -60,8 +60,8 @@
 /* the sign-off chain as a track, left to right */
 .doc .chain { grid-template-columns: repeat(3, 1fr); gap: 0; margin: 0 0 18px; }
 .doc .chain li { position: relative; display: block; padding: 22px 14px 0 0; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--muted); text-wrap: balance; }
-.doc .chain li::before { position: absolute; z-index: 1; top: 0; left: 0; width: 12px; height: 12px; border: 2px solid var(--edge); background: #fff; box-shadow: none; }
-.doc .chain li::after { content: ""; position: absolute; top: 5px; left: 12px; right: 0; height: 2px; background: var(--rule); }
+.doc .chain li::before { position: absolute; z-index: 1; top: 0; left: 0; box-sizing: content-box; width: 12px; height: 12px; border: 2px solid var(--edge); background: #fff; box-shadow: none; }
+.doc .chain li::after { content: ""; position: absolute; top: 5px; bottom: auto; left: 12px; right: 0; width: auto; height: 2px; background: var(--rule); }
 .doc .chain li:last-child::after { display: none; }
 .doc .chain li.done, .doc .chain li.now, .doc .chain li.stop { color: var(--ink); font-weight: 600; }
 .doc .chain li.done::before { border-color: var(--brand); background: var(--brand); box-shadow: none; }

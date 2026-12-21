@@ -464,7 +464,7 @@ function drawScreen() {
     rect(v, fx + fw + 8, fy, 66, fh, grad('pcbtn', [[0, '#fff'], [1, '#dedccb']]), 3, { stroke: '#003c74', 'stroke-width': 1 }); rect(v, fx + fw + 26, fy + fh / 2 - 2, 30, 4, '#3d4a63', 2);
     const ly = fy + fh + 8, lw = w - 28, rh = (y + h - 11 - ly) / 3;
     rect(v, fx, ly, lw, rh * 3, '#fff', 2, FRAME);
-    [[120, '#e0a100'], [96, '#3f8f6e'], [136, '#c8402c']].forEach(([len, status], i) => { const cy = ly + rh * (i + 0.5);      // waiting, approved, returned
+    [[120, '#013893'], [96, '#3f8f6e'], [136, '#c8402c']].forEach(([len, status], i) => { const cy = ly + rh * (i + 0.5);      // waiting, approved, returned
       rect(v, fx + 8, cy - 5.5, 44, 11, '#fff', 2, { stroke: '#141b2b', 'stroke-width': 1.2 }); rect(v, fx + 14, cy - 1.5, 32, 3, '#141b2b', 1.5);
       rect(v, fx + 62, cy - 2, len, 4, '#9aa7bd', 2); rect(v, fx + lw - 62, cy - 6, 54, 12, status, 6);
       if (i) rect(v, fx + 1, cy - rh / 2 - 0.5, lw - 2, 1, '#e4e8ef'); }); }
