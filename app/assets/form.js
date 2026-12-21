@@ -12,21 +12,9 @@
   let form = null, min = UTP.minDate(), editing = null;
 
   const attrsOf = (a) => Object.entries({ type: 'text', ...a }).map(([k, v]) => `${k}="${esc(v)}"`).join(' ');
-  /* What a text field is for, drawn at the left of its box. Date and time fields are left alone: core.js gives them a
-     calendar and a clock at the right, where they say that the field opens a picker. The outlines are Tabler's, drawn
-     as thin as those two. */
-  const icon = (...d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d.map((p) => `<path d="${p}"/>`).join('')}</svg>`;
-  const ICON = {
-    unit: icon('M3 21h18', 'M9 8h1', 'M9 12h1', 'M9 16h1', 'M14 8h1', 'M14 12h1', 'M14 16h1', 'M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16'),
-    person: icon('M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0', 'M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2'),
-    mail: icon('M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10z', 'M3 7l9 6l9 -6'),
-    event: icon('M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z', 'M5 21v-7'),
-    car: icon('M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5'),
-    phone: icon('M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2'),
-  };
-  // the icon comes after the input so that the stylesheet can colour it by the input's state
-  const boxed = (input, ico) => (ico ? `<span class="inbox">${input}${ICON[ico]}</span>` : input);
-  const field = (key, label, a = {}, ico = '') => `<label class="field"><span class="lab">${label}</span>${boxed(`<input id="f-${key}" data-key="${key}" ${attrsOf(a)} value="${esc(form[key])}">`, ico)}<span class="err"></span></label>`;
+  const field = (key, label, a = {}) => `<label class="field"><span class="lab">${label}</span><input id="f-${key}" data-key="${key}" ${attrsOf(a)} value="${esc(form[key])}"><span class="err"></span></label>`;
+  /* One part of the form: its heading and a line about it in the left margin, its fields beside. */
+  const part = (no, title, about, body) => `<section class="fs"><div class="fs-head"><h2>${no}、${title}</h2>${about ? `<p>${about}</p>` : ''}</div><div class="fs-body">${body}</div></section>`;
 
   function start() {
     ui.header('form.html');
@@ -52,43 +40,39 @@
   function render() {
     const seg = (v) => `<label><input type="radio" name="campus" value="${v}" ${form.campus === v ? 'checked' : ''}><span>${v}</span></label>`;
     app.innerHTML = `
-      ${editing ? `<section class="panel-card" id="returned"><h2>退回原因</h2>${ui.nextLine(editing)}</section>` : ''}
+      ${editing ? `<section id="returned">${ui.nextLine(editing)}</section>` : ''}
       <form id="appform" novalidate>
-        <section class="panel-card"><h2>1　申請單位</h2>
-          ${field('unit', '申請單位', { placeholder: '例：體育學系' }, 'unit')}
-          <div class="row2 stack">${field('applicant', '申請人', { autocomplete: 'off' }, 'person')}${field('email', 'Email', { type: 'email', inputmode: 'email', placeholder: 'name@utaipei.edu.tw', autocapitalize: 'none' }, 'mail')}</div>
-        </section>
-        <section class="panel-card"><h2>2　活動</h2>
+        ${part('一', '申請單位', '送出後先由這個單位的主管核章。', `
+          ${field('unit', '申請單位', { placeholder: '例：體育學系' })}
+          <div class="row2 stack">${field('applicant', '申請人', { autocomplete: 'off' })}${field('email', 'Email', { type: 'email', inputmode: 'email', placeholder: 'name@utaipei.edu.tw', autocapitalize: 'none' })}</div>`)}
+        ${part('二', '活動', `須於活動 ${UTP.LEAD} 個工作天前提出，已扣除週末與國定假日。`, `
           <div class="field" role="radiogroup" aria-labelledby="lab-campus"><span class="lab" id="lab-campus">停車校區</span>
             <div class="seg">${UTP.CAMPUSES.map(seg).join('')}</div><span class="err" id="err-campus"></span></div>
           <div class="row2 stack">${field('date', `活動開始日期 <span class="hint">（最早 ${min.slice(5).replace('-', '/')}）</span>`, { type: 'date', min })}${field('dateEnd', '活動結束日期 <span class="hint">（單日免填）</span>', { type: 'date', min, 'data-from': 'f-date' })}</div>
-          <p class="note">須於活動 ${UTP.LEAD} 個工作天前提出，已扣除週末與國定假日。</p>
-          ${field('event', '活動名稱', {}, 'event')}
-        </section>
-        <section class="panel-card"><h2>3　貴賓名單</h2>
-          <p class="note">本校採車牌辨識系統，請務必確認車號正確。</p>
+          ${field('event', '活動名稱')}`)}
+        ${part('三', '貴賓名單', '本校採車牌辨識系統，請務必確認車號正確。', `
           <div id="guest-list"></div>
-          <button class="btn ghost small" id="btn-add" type="button">＋ 再加一輛</button>
-        </section>
-        <section class="panel-card"><h2>4　確認送出</h2>
+          <button class="btn ghost small" id="btn-add" type="button">＋ 再加一輛</button>`)}
+        ${part('四', '確認送出', '', `
           <ol class="rules"><li>車輛請依規定路線及限速行駛，並停放於停車格內；違規者日後不再受理申請。</li><li>本校僅提供停車空間，不負車輛保管責任。</li></ol>
           <label class="agree"><input type="checkbox" id="f-agree"><span>我已確認車號正確，並同意上述注意事項。</span></label>
           <p class="note warn" id="form-err" role="alert" hidden></p>
-          <button class="btn" id="btn-submit" type="submit">${editing ? '重新送出' : '送出申請'}</button>
-        </section>
+          <button class="btn" id="btn-submit" type="submit">${editing ? '重新送出' : '送出申請'}</button>`)}
       </form>`;
     renderGuests();
   }
 
   function renderGuests() {
     const many = form.guests.length > 1;
-    const gi = (i, k, label, a, ico = '') => `<label class="field"><span class="lab">${label}</span>${boxed(`<input id="g-${i}-${k}" data-g="${i}.${k}" ${attrsOf(a)} value="${esc(form.guests[i][k])}">`, ico)}<span class="err"></span></label>`;
+    const gi = (i, k, label, a) => `<label class="field g-${k}"><span class="lab">${label}</span><input id="g-${i}-${k}" data-g="${i}.${k}" ${attrsOf(a)} value="${esc(form.guests[i][k])}"><span class="err"></span></label>`;
     $('#guest-list').innerHTML = form.guests.map((g, i) => `
       <div class="guest"><header><span>第 ${i + 1} 輛</span>${many ? `<button class="linkbtn danger" type="button" data-remove="${i}">移除</button>` : ''}</header>
-        ${gi(i, 'plate', '車號', { class: 'plate', placeholder: 'ABC-1234', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: 9 }, 'car')}
-        <div class="row2">${gi(i, 'name', '姓名', { autocomplete: 'off' }, 'person')}${gi(i, 'phone', '聯絡電話', { type: 'tel', inputmode: 'tel', placeholder: '0912345678', autocomplete: 'off' }, 'phone')}</div>
-        <div class="row2">${gi(i, 'from', '進入時間', { type: 'time' })}${gi(i, 'to', '離開時間', { type: 'time', 'data-from': `g-${i}-from`, 'data-overnight': `g-${i}-overnight` })}</div>
-        <label class="agree small"><input type="checkbox" id="g-${i}-overnight" data-g="${i}.overnight" ${g.overnight ? 'checked' : ''}><span>隔天才離開（跨日停放）</span></label>
+        <div class="g-grid">
+          ${gi(i, 'plate', '車號', { class: 'plate', placeholder: 'ABC-1234', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: 9 })}
+          ${gi(i, 'name', '姓名', { autocomplete: 'off' })}${gi(i, 'phone', '聯絡電話', { type: 'tel', inputmode: 'tel', placeholder: '0912345678', autocomplete: 'off' })}
+          ${gi(i, 'from', '進入時間', { type: 'time' })}${gi(i, 'to', '離開時間', { type: 'time', 'data-from': `g-${i}-from`, 'data-overnight': `g-${i}-overnight` })}
+          <label class="agree small"><input type="checkbox" id="g-${i}-overnight" data-g="${i}.overnight" ${g.overnight ? 'checked' : ''}><span>隔天才離開</span></label>
+        </div>
       </div>`).join('');
     $('#guest-list').querySelectorAll('input').forEach((el) => touched.has(el.id) && showErr(el));
   }

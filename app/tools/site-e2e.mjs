@@ -80,7 +80,7 @@ try {
   // ---- my applications ----
   await click('#done a[href^="status.html"]'); await until(`!!document.getElementById('list')`);
   check('status: the new application is listed, waiting for the unit head, with its details open', (await count('#list .rec')) === 1 && (await text('#list .rec .tag')).includes('單位主管') && (await js(`document.querySelector('#list details').open`)) && (await text('#count')).includes('共 1 筆'));
-  check('status: stored text is shown as text, not markup', (await count('#list .rec i')) === 0 && (await text('#list .rec .meta')).includes('<i>碩士班</i>'));
+  check('status: stored text is shown as text, not markup', (await count('#list .rec i')) === 0 && (await text('#list .rec h3')).includes('<i>碩士班</i>'));
   await setVal('#f-q', 'ut-demo-102');
   check('status: demo applications can be looked up but offer no actions', (await count('#list .rec')) === 1 && (await text('#list .rec')).includes('示範資料') && (await count('#list .rec .acts')) === 0);
   await setVal('#f-q', 'klm2468');

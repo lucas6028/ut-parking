@@ -20,13 +20,18 @@
       ? `<span class="confirm" role="group" aria-label="確認撤回">確定撤回這筆申請？<button class="btn small ghost danger" type="button" data-withdraw-yes="${esc(r.id)}">確定撤回</button><button class="btn small ghost" type="button" data-withdraw-no>取消</button></span>`
       : `<button class="btn small ghost danger" type="button" data-withdraw="${esc(r.id)}">撤回申請</button>`);
     return `<article class="rec" id="rec-${esc(r.id)}" data-id="${esc(r.id)}">
-      <h3><span class="plate">${esc(r.id)}</span>${ui.tag(r)}${r.demo ? '<span class="tag muted">示範資料</span>' : ''}</h3>
-      <p class="meta">${esc(UTP.dateRange(r))}　${esc(r.event)}　${esc(r.campus)}　·　${r.guests.length} 輛車</p>
+      <header class="rec-head">
+        <div><h3>${esc(r.event)}</h3>
+          <p class="meta">${esc(UTP.dateRange(r))} · ${esc(r.campus)} · ${r.guests.length} 輛車 · <span class="plate">${esc(r.id)}</span></p></div>
+        <div class="rec-state">${ui.tag(r)}${r.demo ? '<span class="tag muted">示範資料</span>' : ''}</div>
+      </header>
       ${ui.chain(r)}${ui.nextLine(r)}
       <details${openIds.has(r.id) ? ' open' : ''}><summary>申請內容與簽核紀錄</summary>
-        <dl class="sum"><dt>申請單位</dt><dd>${esc(r.unit)}</dd><dt>申請人</dt><dd>${esc(r.applicant)}（${esc(r.email)}）</dd><dt>送出時間</dt><dd>${UTP.stamp(r.createdAt)}</dd></dl>
-        <ul class="cars">${r.guests.map((g) => `<li><span class="plate">${esc(g.plate)}</span><span>${esc(g.name)}</span><span>${esc(g.from)}–${esc(g.to)}${g.overnight ? '（隔日）' : ''}</span></li>`).join('')}</ul>
-        ${ui.log(r)}
+        <div class="rec-more">
+          <section><h4>申請內容</h4><dl class="sum"><dt>申請單位</dt><dd>${esc(r.unit)}</dd><dt>申請人</dt><dd>${esc(r.applicant)}（${esc(r.email)}）</dd><dt>送出時間</dt><dd>${UTP.stamp(r.createdAt)}</dd></dl></section>
+          <section><h4>車輛</h4><ul class="cars">${r.guests.map((g) => `<li><span class="plate">${esc(g.plate)}</span><span>${esc(g.name)}</span><span>${esc(g.from)}–${esc(g.to)}${g.overnight ? '（隔日）' : ''}</span></li>`).join('')}</ul></section>
+          <section><h4>簽核紀錄</h4>${ui.log(r)}</section>
+        </div>
       </details>
       ${acts.length ? `<div class="acts">${acts.join('')}</div>` : ''}</article>`;
   }
@@ -53,11 +58,11 @@
       ui.signIn($('#signin'), start, { title: '登入後查看申請' });
       return;
     }
-    app.innerHTML = `<section class="panel-card">
-        <label class="field"><span class="lab">用申請編號或車號查詢 <span class="hint">（留空顯示全部）</span></span><input id="f-q" type="search" autocomplete="off" spellcheck="false" placeholder="例：UT-DEMO-101 或 ABC-1234"></label>
+    app.innerHTML = `<div class="listbar">
         <p class="meta" id="count" aria-live="polite"></p>
-        <div id="list" aria-live="polite"></div>
-      </section>`;
+        <label class="search"><span class="sr">用申請編號或車號查詢，留空顯示全部</span><input id="f-q" type="search" autocomplete="off" spellcheck="false" placeholder="查詢申請編號或車號"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20 20"/></svg></label>
+      </div>
+      <div id="list" aria-live="polite"></div>`;
     list();
     if (wanted) { const el = document.getElementById('rec-' + wanted); if (el) el.scrollIntoView({ block: 'center' }); else { query = wanted; $('#f-q').value = wanted; list(); } }
   }
