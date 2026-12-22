@@ -235,9 +235,14 @@ try {
   await idle(); await sleep(200);
   check('mobile: tapping the stack opens the top application', (await js(`__rev.current`)) === 'UT-DEMO-101');
   check('mobile: the sheet starts at its top edge, just under the bar', await js(`(() => { const t = document.getElementById('sheet').getBoundingClientRect().top; return t >= 52 && t < 90 && document.getElementById('review').scrollTop === 0; })()`), String(await js(`document.getElementById('sheet').getBoundingClientRect().top`)));
-  check('mobile: sheet and panel fit the width, no sideways scroll inside', await js(`(() => { const v = document.getElementById('review'); return v.scrollWidth <= v.clientWidth + 1 && document.getElementById('sheet').getBoundingClientRect().right <= 390 && document.getElementById('panel').getBoundingClientRect().right <= 390; })()`));
+  check('mobile: sheet and panel fit the width, no sideways scroll inside', await js(`(() => { const v = document.getElementById('review'); return v.scrollWidth <= v.clientWidth + 1 && document.getElementById('sheet').getBoundingClientRect().right <= 390 && document.querySelector('.pbody').getBoundingClientRect().right <= 390; })()`));
+  const BAR = `(() => { const d = document.querySelector('.decide').getBoundingClientRect(); return Math.abs(d.bottom - innerHeight) < 1 && d.height < 130 && ['btn-approve', 'btn-return', 'btn-later', 'btn-back'].every((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.left >= 0 && r.right <= 390 && r.top >= d.top && r.bottom <= innerHeight && r.height >= 32; }); })()`;
+  check('mobile: the decision bar is at the foot of the window before any scrolling, every button inside it', await js(BAR));
   await shot('r11-mobile-reading.jpg');
   await js(`document.getElementById('review').scrollTo(0, 1e5)`); await sleep(200); await shot('r12-mobile-panel.jpg');
+  check('mobile: the bar is still at the foot with the sheet scrolled to its end', await js(BAR));
+  await click('#btn-approve'); await idle();
+  check('mobile: signing from the bar files the application', same(await rev(`__rev.processed()`), ['UT-DEMO-101']) && (await js(`__rev.current`)) === null);
 
   await finish();
 } catch (e) {
