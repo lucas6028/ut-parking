@@ -132,7 +132,14 @@
 .doc .rec .meta { margin: 0; font-variant-numeric: tabular-nums; }
 .doc .rec .meta .plate { font-size: 13px; font-weight: 500; letter-spacing: .03em; }
 .rec-state { display: grid; justify-items: end; gap: 2px; flex: none; padding-top: 3px; }
-.doc .rec .chain { max-width: 640px; }
+/* the track runs the full width of the record: first step at the left edge, the middle one centred, the last at the
+   right edge under the state, so a record does not end two thirds of the way across */
+.doc .rec .chain li:nth-child(2) { padding: 22px 7px 0; text-align: center; }
+.doc .rec .chain li:nth-child(2)::before { left: calc(50% - 8px); }
+.doc .rec .chain li:last-child { padding: 22px 0 0 14px; text-align: right; }
+.doc .rec .chain li:last-child::before { left: auto; right: 0; }
+.doc .rec .chain li:first-child::after { right: -50%; }
+.doc .rec .chain li:nth-child(2)::after { left: calc(50% + 8px); right: -100%; }
 .doc .rec details { margin: 0; }
 .doc .rec summary { display: flex; align-items: center; gap: 8px; padding: 4px 0; list-style: none; font-size: 14px; font-weight: 500; color: var(--ink); }
 .doc .rec summary::-webkit-details-marker { display: none; }
@@ -165,8 +172,10 @@
 .doc .rec > .acts > .btn.ghost.danger { margin-left: 0; padding: 0 14px; border-color: var(--edge); background: #fff; color: var(--ink); }
 .doc .rec > .acts > .btn.ghost.danger:hover, .doc .rec > .acts > .btn.ghost.danger:focus-visible { border-color: var(--bad); background: #fdf1ef; color: var(--bad); }
 .doc .confirm { gap: 10px; font-weight: 600; }
-#list .empty { padding: 36px 0 8px; }
-#list .empty p { margin: 0 0 10px; max-width: 34em; }
+#list .empty { padding: 48px 0 16px; text-align: center; }
+#list .empty p { margin: 0 auto 10px; max-width: 34em; text-wrap: balance; }
+#list .empty .acts { justify-content: center; }
+.doc .page:has(.listbar) .pagehead .lede { max-width: none; }      /* the list is as wide as the page, so its introduction is too */
 #list .empty strong { font-size: 17px; }
 #list .empty .acts { margin-top: 18px; }
 #list > .note { margin: 24px 0 0; }
@@ -190,6 +199,8 @@
   .rec-state { justify-items: start; padding: 0; }
   .doc .rec { padding: 22px 0; }
   .doc .chain li { padding-right: 8px; font-size: 13px; }
+  .doc .rec .chain li:nth-child(2) { padding: 22px 4px 0; }
+  .doc .rec .chain li:last-child { padding-left: 8px; }
   .doc .log li { grid-template-columns: minmax(0, 1fr); gap: 0; }
   #btn-submit { width: 100%; }
   .doc #signin { padding: 20px; }
