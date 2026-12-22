@@ -12,6 +12,8 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // with larger labels, because it is drawn at about half size. The same condition is in review.css.
 const mobileMQ = matchMedia('(max-width: 820px), (max-height: 560px)');
 // A touch screen: focusing a text box there raises the on-screen keyboard over half the window, so nothing does it unasked.
+// The window is too narrow for the sheet and its panel side by side, so the panel is under the sheet. The same condition is in review.css.
+const stackMQ = matchMedia('(max-width: 1060px)');
 const touchMQ = matchMedia('(hover: none), (pointer: coarse)');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -589,7 +591,11 @@ const recordOf = (rec, open = false) => `<details class="history"${open ? ' open
 function renderPanel(rec) {
   const role = ROLES[rstate.role], bad = checks(rec).filter((c) => !c.ok), n = queue().length;       // only what needs a look is listed; a clean application gets the one line below
   const chips = [...bad.map((c) => c.text), '資料不完整，請補齊後重新申請'];
+  // Two parts: what there is to read and write (.pbody), and the decision (.decide). Beside the sheet they are one card.
+  // Under the sheet (a phone: see review.css) the decision is a bar that stays at the bottom of the window, so the sheet
+  // can be signed from wherever it has been read to; the bar then also says what the automatic checks found.
   panel.innerHTML = `
+    <div class="pbody">
     <p class="eyebrow">${esc(role.name)} · ${queue()[0]?.id === rec.id ? `待審 ${n} 件中之第 1 件` : `由查詢結果開啟，待審共 ${n} 件`}</p>
     <h2>${role.ask}</h2>
     ${bad.length ? `<ul class="checks" id="checks">${bad.map((c) => `<li class="bad">${esc(c.text)}</li>`).join('')}</ul>` : ''}
@@ -597,9 +603,13 @@ function renderPanel(rec) {
     ${recordOf(rec, rec.log.some((l) => l.action === 'return'))}
     <label class="field"><span class="lab">備註 <span class="hint">（退回時必填，將提供申請人參閱）</span></span><textarea id="f-note" aria-describedby="err-note"></textarea><span class="err" id="err-note" role="alert"></span></label>
     <div class="chips" aria-label="常用退回原因">${chips.map((c) => `<button type="button" data-chip="${esc(c)}">＋ ${esc(c.length > 16 ? c.slice(0, 15) + '…' : c)}</button>`).join('')}</div>
-    <button class="btn" id="btn-approve" type="button">${role.btn}</button>
-    <div class="acts2"><button class="btn ghost danger" id="btn-return" type="button">退回申請人</button><button class="btn ghost" id="btn-later" type="button"${n < 2 ? ' disabled' : ''}>稍後處理</button></div>
-    <button class="linkbtn" id="btn-back" type="button">返回桌面（Esc）</button>`;
+    </div>
+    <div class="decide">
+      <button class="btn" id="btn-approve" type="button">${role.btn}</button>
+      <button class="btn ghost danger" id="btn-return" type="button">退回<span class="wide">申請人</span></button>
+      <button class="btn ghost" id="btn-later" type="button"${n < 2 ? ' disabled' : ''}>稍後處理</button>
+      <div class="dfoot">${bad.length ? `<button class="linkbtn seen bad" id="btn-seen" type="button">${bad.length} 項須留意 · 查看</button>` : '<span class="seen">自動檢查未發現異常</span>'}<button class="linkbtn" id="btn-back" type="button">返回桌面<span class="wide">（Esc）</span></button></div>
+    </div>`;
 }
 // move the sheet between its place on the desk and the reading position
 function fly(tray, dir) {
@@ -654,7 +664,7 @@ async function act(action) {
   }
   renderSheet(current, true);
   const mark = sheet.querySelector('.thump');
-  if (mark) { const r = mark.getBoundingClientRect(); if (r.bottom > innerHeight || r.top < 60) mark.scrollIntoView({ block: 'center' }); }
+  if (mark) { const r = mark.getBoundingClientRect(), floor = stackMQ.matches ? $('.decide', panel).getBoundingClientRect().top : innerHeight; if (r.bottom > floor || r.top < 60) mark.scrollIntoView({ block: 'center' }); }      // under the sheet, the decision bar covers the foot of the window
   pill.textContent = action === 'approve' ? `${current.id} ${ROLES[rstate.role].did}` : `${current.id} 已退回申請人`;
   await sleep(reduceMotion ? 350 : 950);
   await putAway('out');
@@ -663,6 +673,7 @@ async function act(action) {
 panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.chip) { const ta = $('#f-note'); ta.value = (ta.value.trim() ? ta.value.trim() + '；' : '') + b.dataset.chip; ta.removeAttribute('aria-invalid'); $('#err-note').textContent = ''; ta.focus(); return; }
+  if (b.id === 'btn-seen') { $('#checks').scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); return; }
   if (b.id === 'btn-approve') act('approve'); else if (b.id === 'btn-return') act('return'); else if (b.id === 'btn-later') close('later'); else if (b.id === 'btn-back') close('back');
 });
 panel.addEventListener('input', (e) => { if (e.target.id === 'f-note' && e.target.value.trim()) { e.target.removeAttribute('aria-invalid'); $('#err-note').textContent = ''; } });
