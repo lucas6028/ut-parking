@@ -54,7 +54,7 @@ h2 { font-size: 21px; }
 }
 .review[hidden] { display: none; }
 .review.moving { background: rgba(20, 27, 43, 0); overflow: hidden; }
-.review.moving .panel { opacity: 0; }
+.review.moving .panel, .review.moving .decide { opacity: 0; }
 .sheet {
   position: relative; flex: none; width: min(640px, 100%); background: var(--sheet); border-radius: 3px; padding: 30px 36px 26px;
   box-shadow: 0 30px 70px rgba(15, 30, 60, .38); font-size: 15px; line-height: 1.5; transform-origin: 50% 50%;
@@ -103,8 +103,13 @@ h2 { font-size: 21px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
 .chips button { border: 1.5px solid var(--line); background: #fff; border-radius: 99px; padding: 3px 10px; font-size: 12.5px; color: var(--ink); text-align: left; }
 .chips button:hover { border-color: var(--brand); }
-.acts2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.panel .linkbtn { display: block; margin: 8px auto 0; }
+/* The decision: sign, return, or put it back. Beside the sheet it closes the panel's card; under the sheet it is a bar
+   of its own at the foot of the window (see max-width: 1060px below). */
+.decide { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; transition: opacity .2s; }
+.decide #btn-approve { grid-column: 1 / -1; }
+.decide #btn-return { display: inline-flex; justify-content: center; align-items: center; white-space: nowrap; }      /* its words are two pieces (退回 alone on a phone), kept on one line */
+.decide .dfoot { grid-column: 1 / -1; display: flex; justify-content: center; }
+.decide .seen { display: none; }
 
 .list { width: min(560px, 100%); }
 .chips button[aria-pressed=true] { border-color: var(--brand); background: var(--brand); color: #fff; }
@@ -267,7 +272,31 @@ h2 { font-size: 21px; }
 @media (max-width: 1160px) { .disclaimer { max-width: calc(50vw - 206px); } }      /* it wraps, to end before the status pill in the middle */
 @media (max-width: 1060px) {                     /* sheet and panel side by side need 1044px */
   .review { flex-direction: column; justify-content: flex-start; align-items: center; padding: 14px 10px 40px; gap: 14px; }
-  .panel { position: static; width: min(640px, 100%); }
+  /* The panel is no box of its own here: its two parts lie straight in the scrolling window, the reading part as a card
+     under the sheet and the decision as a bar that stays at the foot of the window however far the sheet is scrolled. */
+  .review { padding-bottom: 0; scroll-padding-bottom: 132px; }
+  .panel { display: contents; }
+  .pbody { flex: none; width: min(640px, 100%); background: #fff; border-radius: 20px; padding: 24px; box-shadow: 0 18px 50px rgba(15, 30, 60, .22); }
+  .decide {
+    position: sticky; bottom: 0; z-index: 2; flex: none; align-self: stretch; margin: 0 -10px; grid-template-columns: auto auto minmax(0, 1fr); gap: 4px 8px;
+    padding: 4px max(12px, calc(50% - 320px)) max(10px, env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .97); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(15, 30, 60, .16);
+  }
+  .decide .btn { height: 46px; }
+  .decide .btn.ghost { width: auto; padding: 0 14px; font-size: 15px; }
+  .decide #btn-approve { grid-column: auto; order: 3; }      /* the one that signs is at the right, under the thumb */
+  .decide .dfoot { order: -1; justify-content: space-between; align-items: center; gap: 12px; }
+  .decide .dfoot .wide { display: none; }      /* no Esc key on a phone */
+  .decide .linkbtn { min-height: 32px; }
+  .decide .seen { display: inline-block; font-size: 13px; color: var(--muted); }
+  .decide .seen.bad { color: var(--warn); font-weight: 700; text-decoration: none; }
+  .decide .seen.bad::before { content: "!"; display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; background: #fbdcd1; font-size: 12px; }
+}
+@media (max-width: 480px) { .decide .wide { display: none; } }      /* 退回 alone, so the button that signs keeps its words on one line */
+@media (max-width: 1060px) and (max-height: 560px) {      /* a phone held sideways: one row, to leave the sheet its height */
+  .decide { grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr); align-items: center; padding-top: 8px; }
+  .decide .dfoot { grid-column: auto; }
+  .decide .btn { height: 42px; }
+  .review { scroll-padding-bottom: 80px; }
 }
 @media (max-width: 820px) {
   .brand .wm { display: none; }                /* mark, role switch and menu button are what fits on a phone */
@@ -287,7 +316,7 @@ h2 { font-size: 21px; }
   .seal { width: 74px; height: 74px; margin-left: 0; }
   .seal b { font-size: 16px; }
   .seal.returned { right: 10px; top: 44px; }
-  .card { padding: 18px; }
+  .card, .pbody { padding: 18px; }
   /* The search window on a phone: a header with room to tap out, the count on a line of its own with the export under
      it across the width, and each application a small card of its own: number and status on top, then when, who, which cars. */
   .card.find { --pad: 16px; padding-top: 20px; border-radius: 20px; }
@@ -345,5 +374,5 @@ h2 { font-size: 21px; }
 @media (prefers-reduced-motion: reduce) {
   .steam, .seal.thump { animation: none; }
   .steam { opacity: .4; }
-  .hot .sheets, .review, .panel, .blind { transition: none; }
+  .hot .sheets, .review, .panel, .decide, .blind { transition: none; }
 }
