@@ -15,13 +15,13 @@ const fillGuest = async (i, g) => { for (const k of ['plate', 'name', 'phone', '
 
 try {
   // ---- entry ----
-  await send('Page.navigate', { url: pageUrl('index.html') });
-  check('entry: opening the folder’s index lands on the drive-through page', await until(`location.pathname.endsWith('/apply.html') && !!window.UTP`));
+  await send('Page.navigate', { url: pageUrl('apply.html') });
+  check('entry: the old apply.html address lands on the drive-through page, now the index', await until(`location.pathname.endsWith('/index.html') && !!window.UTP`));
 
   // ---- plain form ----
   await go('form.html');
   check('form: says plainly that it is a course project, not the university’s system, and points to the official form', (await text('.brand small')) === '臺北市立大學' && (await text('.sitefoot')).includes('非臺北市立大學官方系統') && (await js(`!!document.querySelector('.sitefoot a[href*="affair.utaipei.edu.tw"]')`)));
-  check('form: menu shows the four pages in the bar, this one marked, no account yet, and the title links to the drive-through', (await count('#navmenu li:not(.gh) > a')) === 4 && (await js(`document.querySelector('#navmenu a[aria-current=page]').getAttribute('href') === 'form.html' && getComputedStyle(document.querySelector('.navbtn')).display === 'none' && !document.querySelector('#navmenu .acct') && document.querySelector('.brand').getAttribute('href') === 'apply.html'`)));
+  check('form: menu shows the four pages in the bar, this one marked, no account yet, and the title links to the drive-through', (await count('#navmenu li:not(.gh) > a')) === 4 && (await js(`document.querySelector('#navmenu a[aria-current=page]').getAttribute('href') === 'form.html' && getComputedStyle(document.querySelector('.navbtn')).display === 'none' && !document.querySelector('#navmenu .acct') && document.querySelector('.brand').getAttribute('href') === 'index.html'`)));
   const links = await js(`[...new Set([...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((h) => !/^https?:/.test(h)))]`);
   check('form: every local link leads to a file that exists', links.length >= 4 && links.every((h) => fs.existsSync(fileURLToPath(pageUrl(h.split('?')[0])))), links.join(' '));
   check('type: headings and the site name load the bundled serif; body text stays in the system sans', await js(`document.fonts.ready.then(() => [...document.fonts].some((f) => f.family.includes('UTP Serif') && f.status === 'loaded') && getComputedStyle(document.querySelector('h1')).fontFamily.includes('UTP Serif') && getComputedStyle(document.querySelector('.brand b')).fontFamily.includes('UTP Serif') && !getComputedStyle(document.querySelector('.lede')).fontFamily.includes('Serif'))`));

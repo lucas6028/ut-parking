@@ -114,7 +114,7 @@ try {
   await click('#btn-open'); await idle();
   check('linked application: it is the sheet that comes up', (await js(`__rev.current`)) === 'UT-TEST-002');
   await key('Escape', 'Escape', 27); await idle();
-  check('header: this page is marked in the bar, the applicant side is one click away, and the role switch sits beside the links', await js(`(() => { const a = document.querySelector('#navmenu a[href="apply.html"]'); return a.getBoundingClientRect().width > 0 && document.querySelector('#navmenu a[aria-current=page]').getAttribute('href') === 'review.html' && document.querySelector('.topbar .roles').getBoundingClientRect().width > 0; })()`));
+  check('header: this page is marked in the bar, the applicant side is one click away, and the role switch sits beside the links', await js(`(() => { const a = document.querySelector('#navmenu a[href="index.html"]'); return a.getBoundingClientRect().width > 0 && document.querySelector('#navmenu a[aria-current=page]').getAttribute('href') === 'review.html' && document.querySelector('.topbar .roles').getBoundingClientRect().width > 0; })()`));
   await shot('r09-linked.jpg');
 
   check('scene: the wall clock sits clear of the header', await js(`(() => { const c = document.querySelector('#world circle[r="54"]').getBoundingClientRect(), b = document.getElementById('topbar').getBoundingClientRect(); return c.top >= b.bottom; })()`), String(await js(`Math.round(document.querySelector('#world circle[r="54"]').getBoundingClientRect().top)`)));

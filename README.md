@@ -45,7 +45,7 @@
 
 ```sh
 cd app
-npx serve .        # 或 python -m http.server；首頁會轉到 apply.html
+npx serve .        # 或 python -m http.server
 ```
 
 申請端和審核端要在同一個瀏覽器裡切換，開兩個分頁會即時同步。

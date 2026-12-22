@@ -740,7 +740,7 @@ function login() {
   if (V.password(p.value)) return p.focus();
   state.user = session.signIn(a.value); p.value = '';      // the password is checked for presence only and never kept
   profile.fill(state.form, state.user);
-  ui.header('apply.html');                     // the account now shows in the header
+  ui.header('index.html');                     // the account now shows in the header
   a.disabled = p.disabled = true; $('#btn-login').disabled = true; $('#btn-login').textContent = '已登入';
   const ok = $('#login-ok'); ok.hidden = false; ok.innerHTML = `歡迎，${esc(state.user)}。柵欄已升起，<span class="scroll-only">繼續往下捲動進入校園。</span><span class="steps-only">按「進入校園」繼續。</span>`;
   ensure('choose'); kick(); beep([880]);
@@ -994,4 +994,4 @@ layout(); cur = prevCur = targetLen(); draw();
 setCarColour(carColour);
 setNight(false);                              // always starts in daylight; the button switches to the night view
 window.__poc = { state, GARAGE, HOLIDAYS: UTP.HOLIDAYS, get cur() { return cur; }, get target() { return targetLen(); }, get barrier() { return barrier; }, get pendingY() { return pendingY; }, get step() { return stepId; }, get driving() { return !!drive; }, setKeyboard, carMotion, total, STN, knots: () => knots, MIN_DATE };
-UTP.ui.header('apply.html');
+UTP.ui.header('index.html');

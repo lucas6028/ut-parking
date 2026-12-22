@@ -45,7 +45,7 @@
     } else {
       box.innerHTML = own.length ? own.map(card).join('') : `<div class="empty"><p><strong>這個帳號還沒有送出過申請。</strong></p>
         <p>送出第一筆之後，簽核進度會顯示在這裡。想先看看畫面，可以在上面輸入示範編號 <span class="plate">UT-DEMO-101</span>。</p>
-        <div class="acts"><a class="btn small" href="form.html">用快速表單申請</a><a class="btn ghost small" href="apply.html">開車申請</a></div></div>`;
+        <div class="acts"><a class="btn small" href="form.html">用快速表單申請</a><a class="btn ghost small" href="index.html">開車申請</a></div></div>`;
     }
     $('#count').textContent = q ? '' : own.length ? `共 ${own.length} 筆，${own.filter((r) => ['head', 'office'].includes(UTP.statusOf(r).key)).length} 筆簽核中` : '';
   }

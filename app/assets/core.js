@@ -291,7 +291,7 @@
 
   /* ---------- shared pieces of the pages ---------- */
   const REPO = 'https://github.com/lucas6028/ut-parking';
-  const PAGES = [['apply.html', '開車申請'], ['form.html', '快速表單'], ['status.html', '我的申請'], ['review.html', '審核端']];
+  const PAGES = [['index.html', '開車申請'], ['form.html', '快速表單'], ['status.html', '我的申請'], ['review.html', '審核端']];
   const ui = {
     /** The site header, the same on every page: mark and name, the four pages, the signed-in account. Anything a
         page already put inside <header id="topbar"> (the reviewer's role switch) stays, to the right of the links.
@@ -300,7 +300,7 @@
       const doc = root.document, bar = doc.getElementById('topbar'); if (!bar) return;
       bar.querySelectorAll('[data-gen]').forEach((el) => el.remove());
       const user = session.user();
-      bar.insertAdjacentHTML('afterbegin', `<a class="brand" data-gen href="apply.html" aria-label="臺北市立大學臨時停車申請">
+      bar.insertAdjacentHTML('afterbegin', `<a class="brand" data-gen href="index.html" aria-label="臺北市立大學臨時停車申請">
           <img class="mark" src="assets/img/utaipei-emblem.png" alt="" width="30" height="34">
           <span class="wm"><b>臨時停車申請</b><small>臺北市立大學</small></span></a>
         <nav class="sitenav" data-gen aria-label="網站導覽"><ul id="navmenu">${PAGES.map(([href, name]) => `<li><a href="${href}"${href === current ? ' aria-current="page"' : ''}>${name}</a></li>`).join('')}
